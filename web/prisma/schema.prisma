@@ -31,12 +31,20 @@ model Category {
 model Product {
   id          String   @id @default(cuid())
   name        String
+  sku         String?
   description String
   price       Float
+  profitCash  Float?
+  profitBorrow Float?
   minOrder    Int      @default(1)
   unit        String   @default("piece")
   stock       Int      @default(0)
   image       String?
+  images      String[] @default([])
+  material    String?
+  soleType    String?
+  weight      String?
+  origin      String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -46,6 +54,20 @@ model Product {
   category   Category @relation(fields: [categoryId], references: [id])
 
   orderItems OrderItem[]
+  variants   ProductVariant[]
+}
+
+model ProductVariant {
+  id        String   @id @default(cuid())
+  name      String
+  stock     Int      @default(0)
+  image     String?
+  sizes     String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Order {

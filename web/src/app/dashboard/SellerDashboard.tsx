@@ -1,0 +1,934 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+interface User {
+    userId: string;
+    email: string;
+    name: string;
+    role: string;
+}
+
+interface Category {
+    id: string;
+    name: string;
+    icon?: string | null;
+    _count?: { products: number };
+}
+
+interface Product {
+    id: string;
+    name: string;
+    sku?: string | null;
+    description: string;
+    price: number;
+    profitCash?: number | null;
+    profitBorrow?: number | null;
+    minOrder: number;
+    unit: string;
+    stock: number;
+    image: string | null;
+    images?: string[];
+    material?: string | null;
+    soleType?: string | null;
+    weight?: string | null;
+    origin?: string | null;
+    variants?: Array<{ id: string; name: string; stock: number; image: string | null; sizes: string[] }>;
+    category: { id: string; name: string; icon?: string };
+    seller: { id: string; name: string };
+}
+
+interface OrderItem {
+    id: string;
+    quantity: number;
+    price: number;
+    product: Product;
+}
+
+interface Order {
+    id: string;
+    status: string;
+    total: number;
+    createdAt: string;
+    buyer: { id: string; name: string; email: string; phone?: string; address?: string };
+    items: OrderItem[];
+}
+
+type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
+type ProductView = 'list' | 'edit';
+
+type VariantDraft = {
+    key: string;
+    name: string;
+    stock: string;
+    imageUrl: string;
+    imageFile: File | null;
+    imagePreview: string;
+    sizes: string[];
+};
+
+type ImageDraft = {
+    key: string;
+    url: string;
+    file: File | null;
+    preview: string;
+};
+
+export function SellerDashboard(props: {
+    user: User;
+    categories: Category[];
+    onLogout: () => Promise<void>;
+}) {
+    const router = useRouter();
+
+    const [activeSection, setActiveSection] = useState<SellerSection>('products');
+    const [productView, setProductView] = useState<ProductView>('edit');
+
+    const [products, setProducts] = useState<Product[]>([]);
+    const [orders, setOrders] = useState<Order[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const [message, setMessage] = useState({ type: '', text: '' });
+
+    const [editProduct, setEditProduct] = useState<Product | null>(null);
+    const [productForm, setProductForm] = useState({
+        name: '',
+        sku: '',
+        description: '',
+        categoryId: '',
+        price: '',
+        profitCash: '',
+        profitBorrow: '',
+        minOrder: '1',
+        unit: 'pairs',
+        stock: '0',
+        image: '',
+        material: '',
+        soleType: '',
+        weight: '',
+        origin: '',
+    });
+    const [images, setImages] = useState<ImageDraft[]>([]);
+    const [uploading, setUploading] = useState(false);
+
+    const [variants, setVariants] = useState<VariantDraft[]>([]);
+
+    const makeKey = useCallback(() => `${Date.now()}-${Math.random().toString(16).slice(2)}`, []);
+
+    const fetchProducts = useCallback(async () => {
+        const params = new URLSearchParams();
+        params.set('sellerId', props.user.userId);
+        const res = await fetch(`/api/products?${params}`);
+        const data = await res.json();
+        if (res.ok) setProducts(data.products);
+    }, [props.user.userId]);
+
+    const fetchOrders = useCallback(async () => {
+        const res = await fetch('/api/orders');
+        const data = await res.json();
+        if (res.ok) setOrders(data.orders);
+    }, []);
+
+    useEffect(() => {
+        async function init() {
+            setLoading(true);
+            await Promise.all([fetchProducts(), fetchOrders()]);
+            setLoading(false);
+        }
+        init();
+    }, [fetchProducts, fetchOrders]);
+
+    const clearProductForm = useCallback(() => {
+        setEditProduct(null);
+        setProductForm({
+            name: '',
+            sku: '',
+            description: '',
+            categoryId: '',
+            price: '',
+            profitCash: '',
+            profitBorrow: '',
+            minOrder: '1',
+            unit: 'pairs',
+            stock: '0',
+            image: '',
+            material: '',
+            soleType: '',
+            weight: '',
+            origin: '',
+        });
+        setImages([]);
+        setVariants([]);
+    }, []);
+
+    const openCreateProduct = useCallback(() => {
+        setActiveSection('products');
+        setProductView('edit');
+        clearProductForm();
+    }, [clearProductForm]);
+
+    const openEditProduct = useCallback((product: Product) => {
+        setActiveSection('products');
+        setProductView('edit');
+        setEditProduct(product);
+
+        const productImages = Array.isArray(product.images) ? product.images : [];
+        const derivedImages = (productImages.length ? productImages : (product.image ? [product.image] : []))
+            .slice(0, 5)
+            .map((url) => ({
+                key: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+                url,
+                file: null,
+                preview: url,
+            }));
+
+        setProductForm({
+            name: product.name,
+            sku: '',
+            description: product.description,
+            categoryId: product.category.id,
+            price: String(product.price),
+            profitCash: product.profitCash != null ? String(product.profitCash) : '',
+            profitBorrow: product.profitBorrow != null ? String(product.profitBorrow) : '',
+            minOrder: String(product.minOrder),
+            unit: product.unit,
+            stock: String(product.stock),
+            image: product.image || '',
+            material: product.material || '',
+            soleType: product.soleType || '',
+            weight: product.weight || '',
+            origin: product.origin || '',
+        });
+
+        setImages(derivedImages);
+
+        const variantDrafts: VariantDraft[] = (product.variants || []).map((v) => ({
+            key: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            name: v.name,
+            stock: String(v.stock ?? 0),
+            imageUrl: v.image || '',
+            imageFile: null,
+            imagePreview: v.image || '',
+            sizes: Array.isArray(v.sizes) ? v.sizes : [],
+        }));
+        setVariants(variantDrafts);
+    }, []);
+
+    const handleProductSubmit = useCallback(async () => {
+        try {
+            setUploading(false);
+
+            setUploading(true);
+
+            const uploadedImages: ImageDraft[] = [];
+            for (const img of images) {
+                if (img.file) {
+                    const fd = new FormData();
+                    fd.append('file', img.file);
+                    const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+                    const upData = await upRes.json();
+                    if (!upRes.ok) throw new Error(upData.error || 'Upload failed');
+                    uploadedImages.push({ ...img, url: upData.url, file: null, preview: upData.url });
+                } else if (img.url) {
+                    uploadedImages.push(img);
+                }
+            }
+
+            const uploadedVariants: VariantDraft[] = [];
+            for (const v of variants) {
+                if (v.imageFile) {
+                    const fd = new FormData();
+                    fd.append('file', v.imageFile);
+                    const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+                    const upData = await upRes.json();
+                    if (!upRes.ok) throw new Error(upData.error || 'Upload failed');
+                    uploadedVariants.push({ ...v, imageUrl: upData.url, imageFile: null, imagePreview: upData.url });
+                } else {
+                    uploadedVariants.push(v);
+                }
+            }
+
+            const imageUrls = uploadedImages.map((i) => i.url).filter(Boolean).slice(0, 5);
+            const primaryImage = imageUrls[0] || '';
+
+            const payloadVariants = uploadedVariants
+                .map((v) => ({
+                    name: v.name.trim(),
+                    stock: v.stock,
+                    image: v.imageUrl || null,
+                    sizes: v.sizes,
+                }))
+                .filter((v) => v.name.length > 0);
+
+            const url = editProduct ? `/api/products/${editProduct.id}` : '/api/products';
+            const method = editProduct ? 'PUT' : 'POST';
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: productForm.name,
+                    sku: productForm.sku,
+                    description: productForm.description,
+                    price: productForm.price,
+                    profitCash: productForm.profitCash,
+                    profitBorrow: productForm.profitBorrow,
+                    minOrder: productForm.minOrder,
+                    unit: productForm.unit,
+                    stock: productForm.stock,
+                    categoryId: productForm.categoryId,
+                    image: primaryImage,
+                    images: imageUrls,
+                    material: productForm.material,
+                    soleType: productForm.soleType,
+                    weight: productForm.weight,
+                    origin: productForm.origin,
+                    variants: payloadVariants,
+                }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to save product');
+
+            setMessage({ type: 'success', text: editProduct ? 'Product updated!' : 'Product created!' });
+            setTimeout(() => setMessage({ type: '', text: '' }), 2500);
+
+            await fetchProducts();
+            setProductView('list');
+            clearProductForm();
+            setImages(uploadedImages);
+            setVariants(uploadedVariants);
+            setUploading(false);
+        } catch (err: unknown) {
+            setUploading(false);
+            const msg = err instanceof Error ? err.message : 'Failed to save product';
+            setMessage({ type: 'error', text: msg });
+        }
+    }, [clearProductForm, editProduct, fetchProducts, images, productForm, variants]);
+
+    const deleteProduct = useCallback(
+        async (id: string) => {
+            if (!confirm('Delete this product?')) return;
+            try {
+                const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+                if (!res.ok) throw new Error('Failed to delete');
+                await fetchProducts();
+                setMessage({ type: 'success', text: 'Product deleted' });
+                setTimeout(() => setMessage({ type: '', text: '' }), 2000);
+            } catch {
+                setMessage({ type: 'error', text: 'Failed to delete product' });
+            }
+        },
+        [fetchProducts]
+    );
+
+    const headerTitle = useMemo(() => {
+        if (activeSection === 'dashboard') return 'Dashboard';
+        if (activeSection === 'products' && productView === 'edit') return editProduct ? 'Edit Product' : 'Add New Product';
+        if (activeSection === 'products') return 'Products';
+        if (activeSection === 'orders') return 'Orders';
+        if (activeSection === 'customers') return 'Customers';
+        if (activeSection === 'reports') return 'Reports';
+        return 'Settings';
+    }, [activeSection, editProduct, productView]);
+
+    const showBack = activeSection === 'products' && productView === 'edit';
+
+    if (loading) {
+        return (
+            <div className="loading" style={{ minHeight: '100vh' }}>
+                <div className="spinner"></div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="admin-layout">
+            <aside className="admin-sidebar">
+                <div className="admin-brand">
+                    <div className="admin-brand-dot">●</div>
+                    <div>
+                        <div className="admin-brand-title">New Rai</div>
+                        <div className="admin-brand-sub">Wholesale Admin</div>
+                    </div>
+                </div>
+
+                <nav className="admin-nav">
+                    <button className={`admin-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('dashboard')}>
+                        <span className="admin-nav-icon">▦</span>
+                        Dashboard
+                    </button>
+                    <button className={`admin-nav-item ${activeSection === 'products' ? 'active' : ''}`}
+                        onClick={() => {
+                            setActiveSection('products');
+                            setProductView('list');
+                        }}>
+                        <span className="admin-nav-icon">🧊</span>
+                        Products
+                    </button>
+                    <button className={`admin-nav-item ${activeSection === 'orders' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('orders')}>
+                        <span className="admin-nav-icon">🧾</span>
+                        Orders
+                    </button>
+                    <button className={`admin-nav-item ${activeSection === 'customers' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('customers')} disabled>
+                        <span className="admin-nav-icon">👥</span>
+                        Customers
+                    </button>
+                    <button className={`admin-nav-item ${activeSection === 'reports' ? 'active' : ''}`}
+                        onClick={() => setActiveSection('reports')} disabled>
+                        <span className="admin-nav-icon">📊</span>
+                        Reports
+                    </button>
+                </nav>
+
+                <div className="admin-sidebar-footer">
+                    <button className="admin-nav-item" onClick={() => setActiveSection('settings')} disabled>
+                        <span className="admin-nav-icon">⚙️</span>
+                        Settings
+                    </button>
+                    <button className="admin-logout" onClick={async () => {
+                        await props.onLogout();
+                        router.push('/login');
+                    }}>
+                        Logout
+                    </button>
+                </div>
+            </aside>
+
+            <main className="admin-main">
+                <header className="admin-topbar">
+                    <div className="admin-topbar-left">
+                        {showBack && (
+                            <button className="icon-btn" onClick={() => setProductView('list')} aria-label="Back">
+                                ←
+                            </button>
+                        )}
+                        <div className="admin-topbar-title">{headerTitle}</div>
+                    </div>
+
+                    <div className="admin-topbar-actions">
+                        {activeSection === 'products' && productView === 'edit' ? (
+                            <>
+                                <button className="btn btn-secondary" onClick={() => { clearProductForm(); setProductView('list'); }}>
+                                    Discard
+                                </button>
+                                <button className="btn btn-primary" onClick={handleProductSubmit} disabled={uploading}>
+                                    {uploading ? 'Uploading…' : 'Save & Publish'}
+                                </button>
+                            </>
+                        ) : activeSection === 'products' ? (
+                            <button className="btn btn-primary" onClick={openCreateProduct}>
+                                + Add Product
+                            </button>
+                        ) : null}
+                    </div>
+                </header>
+
+                <div className="admin-content">
+                    {message.text && (
+                        <div className={`alert ${message.type === 'error' ? 'alert-error' : 'alert-success'}`}>
+                            {message.text}
+                        </div>
+                    )}
+
+                    {activeSection === 'dashboard' && (
+                        <div className="stats-grid">
+                            <div className="stat-card">
+                                <div className="stat-icon">📦</div>
+                                <div className="stat-value">{products.length}</div>
+                                <div className="stat-label">Total Products</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">📋</div>
+                                <div className="stat-value">{orders.length}</div>
+                                <div className="stat-label">Total Orders</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">💰</div>
+                                <div className="stat-value">₹{orders.reduce((sum, o) => sum + o.total, 0).toLocaleString()}</div>
+                                <div className="stat-label">Revenue</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">📊</div>
+                                <div className="stat-value">{products.reduce((sum, p) => sum + p.stock, 0)}</div>
+                                <div className="stat-label">Items in Stock</div>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeSection === 'products' && productView === 'list' && (
+                        <div>
+                            {products.length === 0 ? (
+                                <div className="empty-state">
+                                    <div className="empty-state-icon">📦</div>
+                                    <p className="empty-state-text">No products yet. Click “Add Product” to get started.</p>
+                                </div>
+                            ) : (
+                                <div className="product-grid">
+                                    {products.map((product) => (
+                                        <div key={product.id} className="product-card">
+                                            <div className="product-card-image" style={product.image ? { padding: 0, overflow: 'hidden' } : {}}>
+                                                {product.image ? (
+                                                    <img
+                                                        src={product.image}
+                                                        alt={product.name}
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    />
+                                                ) : (
+                                                    product.category?.icon || '📦'
+                                                )}
+                                            </div>
+                                            <div className="product-card-body">
+                                                <div className="product-card-category">{product.category?.name}</div>
+                                                <div className="product-card-name">{product.name}</div>
+                                                <div className="product-card-price">
+                                                    ₹{product.price.toLocaleString()}
+                                                    <span style={{ fontSize: '0.8rem', fontWeight: 400 }}>/{product.unit}</span>
+                                                </div>
+                                                <div className="product-card-meta">
+                                                    <span>Min: {product.minOrder} {product.unit}s</span>
+                                                    <span>Stock: {product.stock}</span>
+                                                </div>
+                                                <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
+                                                    <button className="btn btn-secondary btn-sm" onClick={() => openEditProduct(product)}>
+                                                        ✏️ Edit
+                                                    </button>
+                                                    <button className="btn btn-danger btn-sm" onClick={() => deleteProduct(product.id)}>
+                                                        🗑️
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {activeSection === 'products' && productView === 'edit' && (
+                        <div className="admin-editor-grid">
+                            <div className="admin-col">
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div className="admin-card-title">🖼️ Product Images</div>
+                                        <div className="admin-card-sub">Max 5 images</div>
+                                    </div>
+                                    <div className="image-row">
+                                        <label className="image-upload">
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={(e) => {
+                                                    const file = e.target.files?.[0] || null;
+                                                    if (!file) return;
+                                                    setImages((prev) => {
+                                                        if (prev.length >= 5) return prev;
+                                                        const preview = URL.createObjectURL(file);
+                                                        return [...prev, { key: makeKey(), url: '', file, preview }];
+                                                    });
+                                                    e.currentTarget.value = '';
+                                                }}
+                                            />
+                                            <div className="image-upload-inner">
+                                                <div className="image-upload-icon">🖼️</div>
+                                                <div className="image-upload-text">Upload</div>
+                                            </div>
+                                        </label>
+
+                                        {images.map((img) => (
+                                            <div key={img.key} className="image-thumb" style={{ position: 'relative' }}>
+                                                <img src={img.preview || img.url} alt="Preview" />
+                                                <button
+                                                    type="button"
+                                                    className="thumb-remove"
+                                                    onClick={() => setImages((prev) => prev.filter((p) => p.key !== img.key))}
+                                                    aria-label="Remove image"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div className="admin-card-title">ℹ️ Basic Information</div>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="form-label">Product Name</label>
+                                        <input
+                                            className="form-input"
+                                            placeholder="e.g. Heritage Leather Chelsea Boot"
+                                            value={productForm.name}
+                                            onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                                        />
+                                    </div>
+
+                                    <div className="form-grid-2">
+                                        <div className="form-group">
+                                            <label className="form-label">SKU</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="NRF-2024-001"
+                                                value={productForm.sku}
+                                                onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
+                                            />
+                                        </div>
+
+                                        <div className="form-group">
+                                            <label className="form-label">Category</label>
+                                            <select
+                                                className="form-select"
+                                                value={productForm.categoryId}
+                                                onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })}
+                                            >
+                                                <option value="">Select category</option>
+                                                {props.categories.map((cat) => (
+                                                    <option key={cat.id} value={cat.id}>
+                                                        {cat.icon ? `${cat.icon} ` : ''}{cat.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="form-label">Description</label>
+                                        <textarea
+                                            className="form-textarea"
+                                            placeholder="Crafted with premium materials…"
+                                            value={productForm.description}
+                                            onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
+                                        />
+                                    </div>
+                                </section>
+
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div className="admin-card-title">🛠️ Technical Specs</div>
+                                        <button className="link-btn" onClick={clearProductForm} type="button">Reset</button>
+                                    </div>
+
+                                    <div className="form-grid-2">
+                                        <div className="form-group">
+                                            <label className="form-label">Material</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="Full-grain Leather"
+                                                value={productForm.material}
+                                                onChange={(e) => setProductForm({ ...productForm, material: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label className="form-label">Sole Type</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="Goodyear Welted Rubber"
+                                                value={productForm.soleType}
+                                                onChange={(e) => setProductForm({ ...productForm, soleType: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="form-grid-2">
+                                        <div className="form-group">
+                                            <label className="form-label">Weight (per pair)</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="1.2 kg"
+                                                value={productForm.weight}
+                                                onChange={(e) => setProductForm({ ...productForm, weight: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label className="form-label">Origin</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="Italy / Vietnam"
+                                                value={productForm.origin}
+                                                onChange={(e) => setProductForm({ ...productForm, origin: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <div className="admin-col">
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div className="admin-card-title">💰 Wholesale & Pricing</div>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="form-label">Minimum Order Quantity (MOQ)</label>
+                                        <div className="input-inline">
+                                            <input
+                                                className="form-input"
+                                                type="number"
+                                                min={1}
+                                                value={productForm.minOrder}
+                                                onChange={(e) => setProductForm({ ...productForm, minOrder: e.target.value })}
+                                            />
+                                            <div className="input-suffix">{productForm.unit.toUpperCase()}</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="pricing-grid">
+                                        <div className="pricing-cell">
+                                            <div className="pricing-label">Base Price</div>
+                                            <input
+                                                className="pricing-value"
+                                                type="number"
+                                                step="0.01"
+                                                placeholder="45.00"
+                                                value={productForm.price}
+                                                onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="pricing-cell">
+                                            <div className="pricing-label">Profit (Cash)</div>
+                                            <input
+                                                className="pricing-value"
+                                                type="number"
+                                                step="0.01"
+                                                placeholder="12.50"
+                                                value={productForm.profitCash}
+                                                onChange={(e) => setProductForm({ ...productForm, profitCash: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="pricing-cell">
+                                            <div className="pricing-label">Profit (Borrow)</div>
+                                            <input
+                                                className="pricing-value"
+                                                type="number"
+                                                step="0.01"
+                                                placeholder="8.20"
+                                                value={productForm.profitBorrow}
+                                                onChange={(e) => setProductForm({ ...productForm, profitBorrow: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="form-group" style={{ marginTop: '1rem' }}>
+                                        <label className="form-label">Unit</label>
+                                        <select
+                                            className="form-select"
+                                            value={productForm.unit}
+                                            onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
+                                        >
+                                            <option value="pairs">Pairs</option>
+                                            <option value="piece">Piece</option>
+                                            <option value="kg">Kg</option>
+                                            <option value="box">Box</option>
+                                            <option value="pack">Pack</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="form-label">Initial Stock</label>
+                                        <input
+                                            className="form-input"
+                                            type="number"
+                                            min={0}
+                                            value={productForm.stock}
+                                            onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })}
+                                        />
+                                    </div>
+                                </section>
+
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div className="admin-card-title">🧩 Articles / Variants</div>
+                                        <button
+                                            className="btn btn-secondary btn-sm"
+                                            type="button"
+                                            onClick={() =>
+                                                setVariants((prev) => [
+                                                    ...prev,
+                                                    {
+                                                        key: makeKey(),
+                                                        name: '',
+                                                        stock: '0',
+                                                        imageUrl: '',
+                                                        imageFile: null,
+                                                        imagePreview: '',
+                                                        sizes: [],
+                                                    },
+                                                ])
+                                            }
+                                        >
+                                            + Add Article
+                                        </button>
+                                    </div>
+
+                                    {variants.length === 0 ? (
+                                        <div className="empty-state" style={{ padding: '2rem 1rem' }}>
+                                            <div className="empty-state-icon">🧩</div>
+                                            <p className="empty-state-text">Add variants (articles) for colors/sizes.</p>
+                                        </div>
+                                    ) : (
+                                        variants.map((v) => (
+                                            <div key={v.key} className="variant-card">
+                                                <label className="variant-photo" style={{ cursor: 'pointer', overflow: 'hidden' }}>
+                                                    <input
+                                                        type="file"
+                                                        accept="image/*"
+                                                        style={{ display: 'none' }}
+                                                        onChange={(e) => {
+                                                            const file = e.target.files?.[0] || null;
+                                                            if (!file) return;
+                                                            const preview = URL.createObjectURL(file);
+                                                            setVariants((prev) =>
+                                                                prev.map((pv) =>
+                                                                    pv.key === v.key
+                                                                        ? { ...pv, imageFile: file, imagePreview: preview }
+                                                                        : pv
+                                                                )
+                                                            );
+                                                            e.currentTarget.value = '';
+                                                        }}
+                                                    />
+                                                    {v.imagePreview ? (
+                                                        <img src={v.imagePreview} alt="Variant" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                    ) : (
+                                                        'PHOTO'
+                                                    )}
+                                                </label>
+
+                                                <div className="variant-body">
+                                                    <div className="variant-row">
+                                                        <div>
+                                                            <div className="variant-label">Article Name</div>
+                                                            <input
+                                                                className="form-input"
+                                                                placeholder="Classic Tan"
+                                                                value={v.name}
+                                                                onChange={(e) =>
+                                                                    setVariants((prev) =>
+                                                                        prev.map((pv) => (pv.key === v.key ? { ...pv, name: e.target.value } : pv))
+                                                                    )
+                                                                }
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <div className="variant-label">Initial Stock</div>
+                                                            <input
+                                                                className="form-input"
+                                                                type="number"
+                                                                min={0}
+                                                                value={v.stock}
+                                                                onChange={(e) =>
+                                                                    setVariants((prev) =>
+                                                                        prev.map((pv) => (pv.key === v.key ? { ...pv, stock: e.target.value } : pv))
+                                                                    )
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="variant-label" style={{ marginTop: '0.75rem' }}>Available Sizes</div>
+                                                    <div className="chip-row">
+                                                        {v.sizes.map((s) => (
+                                                            <button
+                                                                key={s}
+                                                                type="button"
+                                                                className="chip"
+                                                                onClick={() =>
+                                                                    setVariants((prev) =>
+                                                                        prev.map((pv) =>
+                                                                            pv.key === v.key
+                                                                                ? { ...pv, sizes: pv.sizes.filter((x) => x !== s) }
+                                                                                : pv
+                                                                        )
+                                                                    )
+                                                                }
+                                                                aria-label={`Remove size ${s}`}
+                                                            >
+                                                                {s} ×
+                                                            </button>
+                                                        ))}
+                                                    </div>
+
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                        <button
+                                                            className="link-btn"
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const size = prompt('Enter size (e.g., EU 40)');
+                                                                if (!size) return;
+                                                                const trimmed = size.trim();
+                                                                if (!trimmed) return;
+                                                                setVariants((prev) =>
+                                                                    prev.map((pv) =>
+                                                                        pv.key === v.key
+                                                                            ? { ...pv, sizes: Array.from(new Set([...pv.sizes, trimmed])) }
+                                                                            : pv
+                                                                    )
+                                                                );
+                                                            }}
+                                                        >
+                                                            + Add Size
+                                                        </button>
+
+                                                        <button
+                                                            className="link-btn"
+                                                            type="button"
+                                                            onClick={() => setVariants((prev) => prev.filter((pv) => pv.key !== v.key))}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </section>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeSection === 'orders' && (
+                        <div className="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Order ID</th>
+                                        <th>Buyer</th>
+                                        <th>Total</th>
+                                        <th>Status</th>
+                                        <th>Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {orders.map((order) => (
+                                        <tr key={order.id}>
+                                            <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{order.id.slice(0, 8)}...</td>
+                                            <td>{order.buyer?.name}</td>
+                                            <td style={{ fontWeight: 600 }}>₹{order.total.toLocaleString()}</td>
+                                            <td>
+                                                <span className={`status-badge status-${order.status.toLowerCase()}`}>{order.status}</span>
+                                            </td>
+                                            <td className="text-secondary text-sm">{new Date(order.createdAt).toLocaleDateString()}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {(activeSection === 'customers' || activeSection === 'reports' || activeSection === 'settings') && (
+                        <div className="empty-state">
+                            <div className="empty-state-icon">🛠️</div>
+                            <p className="empty-state-text">This section is not implemented yet.</p>
+                        </div>
+                    )}
+                </div>
+            </main>
+        </div>
+    );
+}

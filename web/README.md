@@ -2,6 +2,25 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+### Environment
+
+Copy the example env file and fill in your database URL:
+
+```bash
+cp .env.example .env.local
+```
+
+Set `DATABASE_URL` to a Postgres connection string (required for `/api/auth/*` routes).
+
+### Database
+
+This project currently syncs schema changes using Prisma `db push` (the committed migration history was created for SQLite, while the app runs on Postgres).
+
+```bash
+npx prisma db push
+npx prisma generate
+```
+
 First, run the development server:
 
 ```bash

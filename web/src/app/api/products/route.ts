@@ -21,7 +21,11 @@ export async function GET(request: NextRequest) {
 
         const products = await prisma.product.findMany({
             where,
-            include: { seller: { select: { id: true, name: true } }, category: true },
+            include: {
+                seller: { select: { id: true, name: true } },
+                category: true,
+                variants: true,
+            },
             orderBy: { createdAt: 'desc' },
         });
 
@@ -32,6 +36,23 @@ export async function GET(request: NextRequest) {
     }
 }
 
+function parseOptionalFloat(value: unknown): number | undefined {
+    if (value === null || value === undefined || value === '') return undefined;
+    const n = typeof value === 'number' ? value : parseFloat(String(value));
+    return Number.isFinite(n) ? n : undefined;
+}
+
+function parseOptionalInt(value: unknown): number | undefined {
+    if (value === null || value === undefined || value === '') return undefined;
+    const n = typeof value === 'number' ? value : parseInt(String(value));
+    return Number.isFinite(n) ? n : undefined;
+}
+
+function asStringArray(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter((v) => typeof v === 'string' && v.trim().length > 0);
+}
+
 export async function POST(request: NextRequest) {
     try {
         const user = await getAuthUser();
@@ -39,19 +60,81 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Only sellers can create products' }, { status: 403 });
         }
 
-        const { name, description, price, minOrder, unit, stock, image, categoryId } = await request.json();
+        const body = await request.json();
+        const {
+            name,
+            sku,
+            description,
+            price,
+            profitCash,
+            profitBorrow,
+            minOrder,
+            unit,
+            stock,
+            image,
+            images,
+            categoryId,
+            material,
+            soleType,
+            weight,
+            origin,
+            variants,
+        } = body;
 
         if (!name || !description || !price || !categoryId) {
             return NextResponse.json({ error: 'Name, description, price, and category are required' }, { status: 400 });
         }
 
+        const parsedPrice = parseOptionalFloat(price);
+        if (parsedPrice === undefined) {
+            return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
+        }
+
+        const imageList = asStringArray(images);
+        const primaryImage = typeof image === 'string' && image.trim() ? image : (imageList[0] || null);
+
+        const variantList: Array<{ name: string; stock?: number; image?: string | null; sizes?: string[] }> = Array.isArray(variants)
+            ? variants
+                .filter((v) => v && typeof v === 'object')
+                .map((v) => ({
+                    name: String((v as { name?: unknown }).name || '').trim(),
+                    stock: parseOptionalInt((v as { stock?: unknown }).stock) ?? 0,
+                    image: typeof (v as { image?: unknown }).image === 'string' ? String((v as { image?: unknown }).image) : null,
+                    sizes: asStringArray((v as { sizes?: unknown }).sizes),
+                }))
+                .filter((v) => v.name.length > 0)
+            : [];
+
         const product = await prisma.product.create({
             data: {
-                name, description, price: parseFloat(price), minOrder: parseInt(minOrder) || 1,
-                unit: unit || 'piece', stock: parseInt(stock) || 0, image,
+                name,
+                sku: typeof sku === 'string' && sku.trim() ? sku.trim() : null,
+                description,
+                price: parsedPrice,
+                profitCash: parseOptionalFloat(profitCash) ?? null,
+                profitBorrow: parseOptionalFloat(profitBorrow) ?? null,
+                minOrder: parseOptionalInt(minOrder) ?? 1,
+                unit: typeof unit === 'string' && unit.trim() ? unit.trim() : 'piece',
+                stock: parseOptionalInt(stock) ?? 0,
+                image: primaryImage,
+                images: imageList,
+                material: typeof material === 'string' && material.trim() ? material.trim() : null,
+                soleType: typeof soleType === 'string' && soleType.trim() ? soleType.trim() : null,
+                weight: typeof weight === 'string' && weight.trim() ? weight.trim() : null,
+                origin: typeof origin === 'string' && origin.trim() ? origin.trim() : null,
                 sellerId: user.userId, categoryId,
+                variants: variantList.length
+                    ? {
+                        create: variantList.map((v) => ({
+                            name: v.name,
+                            stock: v.stock ?? 0,
+                            image: v.image || null,
+                            sizes: v.sizes ?? [],
+                        })),
+                    }
+                    : undefined,
             },
-            include: { seller: { select: { id: true, name: true } }, category: true },
+            include: { seller: { select: { id: true, name: true } }, category: true, variants: true },
         });
 
         return NextResponse.json({ product }, { status: 201 });

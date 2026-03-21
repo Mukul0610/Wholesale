@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { SellerDashboard } from './SellerDashboard';
 
 interface User {
     userId: string;
@@ -274,6 +275,16 @@ export default function DashboardPage() {
 
     const isSeller = user.role === 'SELLER';
 
+    if (isSeller) {
+        return (
+            <SellerDashboard
+                user={user}
+                categories={categories}
+                onLogout={handleLogout}
+            />
+        );
+    }
+
     return (
         <div>
             {/* Navbar */}
@@ -284,17 +295,15 @@ export default function DashboardPage() {
                 <div className="navbar-nav">
                     <button className={`nav-link ${activeTab === 'products' ? 'active' : ''}`}
                         onClick={() => setActiveTab('products')}>
-                        {isSeller ? '📦 My Products' : '🛍️ Browse'}
+                        🛍️ Browse
                     </button>
                     <button className={`nav-link ${activeTab === 'orders' ? 'active' : ''}`}
                         onClick={() => setActiveTab('orders')}>
                         📋 Orders
                     </button>
-                    {!isSeller && (
-                        <button className="nav-link" onClick={() => setShowCart(true)}>
-                            🛒 Cart {cart.length > 0 && <span className="cart-count">{cart.length}</span>}
-                        </button>
-                    )}
+                    <button className="nav-link" onClick={() => setShowCart(true)}>
+                        🛒 Cart {cart.length > 0 && <span className="cart-count">{cart.length}</span>}
+                    </button>
                     <div className="nav-user">
                         <span>{user.name}</span>
                         <span className={`role-badge ${isSeller ? 'role-seller' : 'role-buyer'}`}>
@@ -313,45 +322,14 @@ export default function DashboardPage() {
                     </div>
                 )}
 
-                {/* Stats for seller */}
-                {isSeller && activeTab === 'products' && (
-                    <div className="stats-grid">
-                        <div className="stat-card">
-                            <div className="stat-icon">📦</div>
-                            <div className="stat-value">{products.length}</div>
-                            <div className="stat-label">Total Products</div>
-                        </div>
-                        <div className="stat-card">
-                            <div className="stat-icon">📋</div>
-                            <div className="stat-value">{orders.length}</div>
-                            <div className="stat-label">Total Orders</div>
-                        </div>
-                        <div className="stat-card">
-                            <div className="stat-icon">💰</div>
-                            <div className="stat-value">₹{orders.reduce((sum, o) => sum + o.total, 0).toLocaleString()}</div>
-                            <div className="stat-label">Revenue</div>
-                        </div>
-                        <div className="stat-card">
-                            <div className="stat-icon">📊</div>
-                            <div className="stat-value">{products.reduce((sum, p) => sum + p.stock, 0)}</div>
-                            <div className="stat-label">Items in Stock</div>
-                        </div>
-                    </div>
-                )}
-
                 {/* Products Tab */}
                 {activeTab === 'products' && (
                     <div>
                         <div className="flex-between mb-3">
                             <div className="page-header" style={{ marginBottom: 0 }}>
-                                <h1 className="page-title">{isSeller ? 'My Products' : 'Browse Products'}</h1>
-                                <p className="page-subtitle">{isSeller ? 'Manage your product listings' : 'Find wholesale products from trusted sellers'}</p>
+                                <h1 className="page-title">Browse Products</h1>
+                                <p className="page-subtitle">Find wholesale products from trusted sellers</p>
                             </div>
-                            {isSeller && (
-                                <button className="btn btn-primary" onClick={() => { setEditProduct(null); setProductForm({ name: '', description: '', price: '', minOrder: '1', unit: 'piece', stock: '0', categoryId: '', image: '' }); setShowProductModal(true); }}>
-                                    + Add Product
-                                </button>
-                            )}
                         </div>
 
                         {/* Search */}
@@ -364,18 +342,16 @@ export default function DashboardPage() {
                         </div>
 
                         {/* Categories */}
-                        {!isSeller && (
-                            <div className="categories-bar">
-                                <button className={`category-chip ${selectedCategory === '' ? 'active' : ''}`}
-                                    onClick={() => setSelectedCategory('')}>All</button>
-                                {categories.map(cat => (
-                                    <button key={cat.id} className={`category-chip ${selectedCategory === cat.id ? 'active' : ''}`}
-                                        onClick={() => setSelectedCategory(cat.id)}>
-                                        {cat.icon} {cat.name}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                        <div className="categories-bar">
+                            <button className={`category-chip ${selectedCategory === '' ? 'active' : ''}`}
+                                onClick={() => setSelectedCategory('')}>All</button>
+                            {categories.map(cat => (
+                                <button key={cat.id} className={`category-chip ${selectedCategory === cat.id ? 'active' : ''}`}
+                                    onClick={() => setSelectedCategory(cat.id)}>
+                                    {cat.icon} {cat.name}
+                                </button>
+                            ))}
+                        </div>
 
                         {/* Product Grid */}
                         {products.length === 0 ? (
@@ -402,16 +378,9 @@ export default function DashboardPage() {
                                                 <span>Stock: {product.stock}</span>
                                             </div>
                                             <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
-                                                {isSeller ? (
-                                                    <>
-                                                        <button className="btn btn-secondary btn-sm" onClick={() => openEditProduct(product)}>✏️ Edit</button>
-                                                        <button className="btn btn-danger btn-sm" onClick={() => deleteProduct(product.id)}>🗑️</button>
-                                                    </>
-                                                ) : (
-                                                    <button className="btn btn-primary btn-sm w-full" onClick={() => addToCart(product)} disabled={product.stock === 0}>
-                                                        {product.stock === 0 ? 'Out of Stock' : '🛒 Add to Cart'}
-                                                    </button>
-                                                )}
+                                                <button className="btn btn-primary btn-sm w-full" onClick={() => addToCart(product)} disabled={product.stock === 0}>
+                                                    {product.stock === 0 ? 'Out of Stock' : '🛒 Add to Cart'}
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -425,8 +394,8 @@ export default function DashboardPage() {
                 {activeTab === 'orders' && (
                     <div>
                         <div className="page-header">
-                            <h1 className="page-title">{isSeller ? 'Incoming Orders' : 'My Orders'}</h1>
-                            <p className="page-subtitle">{isSeller ? 'Manage orders from buyers' : 'Track your order history'}</p>
+                            <h1 className="page-title">My Orders</h1>
+                            <p className="page-subtitle">Track your order history</p>
                         </div>
 
                         {orders.length === 0 ? (
@@ -440,18 +409,17 @@ export default function DashboardPage() {
                                     <thead>
                                         <tr>
                                             <th>Order ID</th>
-                                            <th>{isSeller ? 'Buyer' : 'Items'}</th>
+                                            <th>Items</th>
                                             <th>Total</th>
                                             <th>Status</th>
                                             <th>Date</th>
-                                            {isSeller && <th>Actions</th>}
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {orders.map(order => (
                                             <tr key={order.id}>
                                                 <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{order.id.slice(0, 8)}...</td>
-                                                <td>{isSeller ? order.buyer?.name : `${order.items.length} item(s)`}</td>
+                                                <td>{`${order.items.length} item(s)`}</td>
                                                 <td style={{ fontWeight: 600 }}>₹{order.total.toLocaleString()}</td>
                                                 <td>
                                                     <span className={`status-badge status-${order.status.toLowerCase()}`}>
@@ -459,32 +427,6 @@ export default function DashboardPage() {
                                                     </span>
                                                 </td>
                                                 <td className="text-secondary text-sm">{new Date(order.createdAt).toLocaleDateString()}</td>
-                                                {isSeller && (
-                                                    <td>
-                                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                                            {order.status === 'PENDING' && (
-                                                                <button className="btn btn-success btn-sm" onClick={() => updateOrderStatus(order.id, 'CONFIRMED')}>
-                                                                    Confirm
-                                                                </button>
-                                                            )}
-                                                            {order.status === 'CONFIRMED' && (
-                                                                <button className="btn btn-primary btn-sm" onClick={() => updateOrderStatus(order.id, 'SHIPPED')}>
-                                                                    Ship
-                                                                </button>
-                                                            )}
-                                                            {order.status === 'SHIPPED' && (
-                                                                <button className="btn btn-success btn-sm" onClick={() => updateOrderStatus(order.id, 'DELIVERED')}>
-                                                                    Delivered
-                                                                </button>
-                                                            )}
-                                                            {['PENDING', 'CONFIRMED'].includes(order.status) && (
-                                                                <button className="btn btn-danger btn-sm" onClick={() => updateOrderStatus(order.id, 'CANCELLED')}>
-                                                                    Cancel
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                )}
                                             </tr>
                                         ))}
                                     </tbody>
@@ -549,88 +491,7 @@ export default function DashboardPage() {
                 </>
             )}
 
-            {/* Add/Edit Product Modal */}
-            {showProductModal && (
-                <div className="modal-overlay" onClick={() => setShowProductModal(false)}>
-                    <div className="modal" onClick={(e) => e.stopPropagation()}>
-                        <h2 className="modal-title">{editProduct ? '✏️ Edit Product' : '📦 Add New Product'}</h2>
-                        <form onSubmit={handleProductSubmit}>
-                            <div className="form-group">
-                                <label className="form-label">Product Name</label>
-                                <input type="text" className="form-input" placeholder="e.g. Premium Cotton T-Shirts"
-                                    value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} required />
-                            </div>
-                            <div className="form-group">
-                                <label className="form-label">Description</label>
-                                <textarea className="form-textarea" placeholder="Describe your product..."
-                                    value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} required />
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                                <div className="form-group">
-                                    <label className="form-label">Price (₹)</label>
-                                    <input type="number" className="form-input" placeholder="0.00" step="0.01"
-                                        value={productForm.price} onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} required />
-                                </div>
-                                <div className="form-group">
-                                    <label className="form-label">Min Order Qty</label>
-                                    <input type="number" className="form-input" min="1"
-                                        value={productForm.minOrder} onChange={(e) => setProductForm({ ...productForm, minOrder: e.target.value })} required />
-                                </div>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                                <div className="form-group">
-                                    <label className="form-label">Unit</label>
-                                    <select className="form-select" value={productForm.unit}
-                                        onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}>
-                                        <option value="piece">Piece</option>
-                                        <option value="kg">Kg</option>
-                                        <option value="dozen">Dozen</option>
-                                        <option value="box">Box</option>
-                                        <option value="case">Case</option>
-                                        <option value="pack">Pack</option>
-                                    </select>
-                                </div>
-                                <div className="form-group">
-                                    <label className="form-label">Stock</label>
-                                    <input type="number" className="form-input" min="0"
-                                        value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} required />
-                                </div>
-                            </div>
-                            <div className="form-group">
-                                <label className="form-label">Category</label>
-                                <select className="form-select" value={productForm.categoryId}
-                                    onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })} required>
-                                    <option value="">Select category</option>
-                                    {categories.map(cat => (
-                                        <option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="form-group">
-                                <label className="form-label">Product Image</label>
-                                {imagePreview && (
-                                    <div style={{ marginBottom: '0.75rem', borderRadius: '12px', overflow: 'hidden', height: '120px' }}>
-                                        <img src={imagePreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                    </div>
-                                )}
-                                <input type="file" accept="image/*" className="form-input" style={{ padding: '0.6rem' }}
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0] || null;
-                                        setImageFile(file);
-                                        if (file) setImagePreview(URL.createObjectURL(file));
-                                    }} />
-                                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>Max 5 MB · JPG, PNG, WebP, GIF</p>
-                            </div>
-                            <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
-                                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={uploading}>
-                                    {uploading ? 'Uploading...' : editProduct ? 'Save Changes' : 'Create Product'}
-                                </button>
-                                <button type="button" className="btn btn-secondary" onClick={() => setShowProductModal(false)}>Cancel</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            {/* Seller product management UI is handled by <SellerDashboard /> */}
         </div>
     );
 }
