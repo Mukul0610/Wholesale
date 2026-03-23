@@ -88,6 +88,7 @@ export function SellerDashboard(props: {
     const [products, setProducts] = useState<Product[]>([]);
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
+    const [switchingRole, setSwitchingRole] = useState(false);
 
     const [message, setMessage] = useState({ type: '', text: '' });
 
@@ -160,6 +161,21 @@ export function SellerDashboard(props: {
         });
         setImages([]);
         setVariants([]);
+    }, []);
+
+    const handleSwitchRole = useCallback(async () => {
+        try {
+            setSwitchingRole(true);
+            const res = await fetch('/api/auth/switch-role', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to switch role');
+            window.location.href = '/dashboard';
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Failed to switch role';
+            setMessage({ type: 'error', text: msg });
+        } finally {
+            setSwitchingRole(false);
+        }
     }, []);
 
     const openCreateProduct = useCallback(() => {
@@ -388,6 +404,10 @@ export function SellerDashboard(props: {
                     <button className="admin-nav-item" onClick={() => setActiveSection('settings')} disabled>
                         <span className="admin-nav-icon">⚙️</span>
                         Settings
+                    </button>
+                    <button className="admin-nav-item" onClick={handleSwitchRole} disabled={switchingRole}>
+                        <span className="admin-nav-icon">🔁</span>
+                        {switchingRole ? 'Switching…' : 'Switch to Buyer'}
                     </button>
                     <button className="admin-logout" onClick={async () => {
                         await props.onLogout();

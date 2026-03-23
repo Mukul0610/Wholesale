@@ -81,13 +81,25 @@ export async function POST(request: NextRequest) {
             variants,
         } = body;
 
-        if (!name || !description || !price || !categoryId) {
-            return NextResponse.json({ error: 'Name, description, price, and category are required' }, { status: 400 });
+        if (!name || !price) {
+            return NextResponse.json({ error: 'Name and price are required' }, { status: 400 });
         }
 
         const parsedPrice = parseOptionalFloat(price);
         if (parsedPrice === undefined) {
             return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
+        }
+
+        const resolvedDescription = typeof description === 'string' ? description : '';
+
+        let resolvedCategoryId = typeof categoryId === 'string' && categoryId.trim().length > 0 ? categoryId.trim() : null;
+        if (!resolvedCategoryId) {
+            const uncategorized = await prisma.category.upsert({
+                where: { name: 'Uncategorized' },
+                update: {},
+                create: { name: 'Uncategorized' },
+            });
+            resolvedCategoryId = uncategorized.id;
         }
 
         const imageList = asStringArray(images);
@@ -109,7 +121,7 @@ export async function POST(request: NextRequest) {
             data: {
                 name,
                 sku: typeof sku === 'string' && sku.trim() ? sku.trim() : null,
-                description,
+                description: resolvedDescription,
                 price: parsedPrice,
                 profitCash: parseOptionalFloat(profitCash) ?? null,
                 profitBorrow: parseOptionalFloat(profitBorrow) ?? null,
@@ -122,7 +134,8 @@ export async function POST(request: NextRequest) {
                 soleType: typeof soleType === 'string' && soleType.trim() ? soleType.trim() : null,
                 weight: typeof weight === 'string' && weight.trim() ? weight.trim() : null,
                 origin: typeof origin === 'string' && origin.trim() ? origin.trim() : null,
-                sellerId: user.userId, categoryId,
+                sellerId: user.userId,
+                categoryId: resolvedCategoryId,
                 variants: variantList.length
                     ? {
                         create: variantList.map((v) => ({

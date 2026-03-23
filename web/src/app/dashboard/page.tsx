@@ -72,6 +72,7 @@ export default function DashboardPage() {
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [imagePreview, setImagePreview] = useState<string>('');
     const [uploading, setUploading] = useState(false);
+    const [switchingRole, setSwitchingRole] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
 
     const fetchProducts = useCallback(async () => {
@@ -119,6 +120,22 @@ export default function DashboardPage() {
     const handleLogout = async () => {
         await fetch('/api/auth/logout', { method: 'POST' });
         router.push('/login');
+    };
+
+    const handleSwitchRole = async () => {
+        try {
+            setSwitchingRole(true);
+            const res = await fetch('/api/auth/switch-role', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to switch role');
+            setUser(data.user);
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Failed to switch role';
+            setMessage({ type: 'error', text: msg });
+            setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+        } finally {
+            setSwitchingRole(false);
+        }
     };
 
     const addToCart = (product: Product) => {
@@ -310,6 +327,9 @@ export default function DashboardPage() {
                             {user.role}
                         </span>
                     </div>
+                    <button className="nav-link" onClick={handleSwitchRole} disabled={switchingRole}>
+                        {switchingRole ? 'Switching…' : 'Switch to Seller'}
+                    </button>
                     <button className="nav-link" onClick={handleLogout}>Logout</button>
                 </div>
             </nav>
