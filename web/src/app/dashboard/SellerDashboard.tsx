@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 interface User {
     userId: string;
@@ -81,14 +81,35 @@ export function SellerDashboard(props: {
     onLogout: () => Promise<void>;
 }) {
     const router = useRouter();
+    const pathname = usePathname();
 
-    const [activeSection, setActiveSection] = useState<SellerSection>('products');
-    const [productView, setProductView] = useState<ProductView>('edit');
+    const activeSection: SellerSection = useMemo(() => {
+        if (pathname.startsWith('/dashboard/products')) return 'products';
+        if (pathname.startsWith('/dashboard/orders')) return 'orders';
+        if (pathname.startsWith('/dashboard/customers')) return 'customers';
+        if (pathname.startsWith('/dashboard/reports')) return 'reports';
+        if (pathname.startsWith('/dashboard/settings')) return 'settings';
+        return 'dashboard';
+    }, [pathname]);
+
+    const productView: ProductView = useMemo(() => {
+        if (activeSection !== 'products') return 'list';
+        if (pathname === '/dashboard/products') return 'list';
+        return 'edit';
+    }, [activeSection, pathname]);
+
+    const productRouteId = useMemo(() => {
+        if (activeSection !== 'products') return null;
+        if (pathname === '/dashboard/products/new') return null;
+        const m = pathname.match(/^\/dashboard\/products\/([^/]+)$/);
+        return m ? decodeURIComponent(m[1]) : null;
+    }, [activeSection, pathname]);
 
     const [products, setProducts] = useState<Product[]>([]);
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
     const [switchingRole, setSwitchingRole] = useState(false);
+    const [loadedProductId, setLoadedProductId] = useState<string | null>(null);
 
     const [message, setMessage] = useState({ type: '', text: '' });
 
@@ -163,31 +184,14 @@ export function SellerDashboard(props: {
         setVariants([]);
     }, []);
 
-    const handleSwitchRole = useCallback(async () => {
-        try {
-            setSwitchingRole(true);
-            const res = await fetch('/api/auth/switch-role', { method: 'POST' });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to switch role');
-            window.location.href = '/dashboard';
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Failed to switch role';
-            setMessage({ type: 'error', text: msg });
-        } finally {
-            setSwitchingRole(false);
-        }
-    }, []);
-
     const openCreateProduct = useCallback(() => {
-        setActiveSection('products');
-        setProductView('edit');
         clearProductForm();
-    }, [clearProductForm]);
+        router.push('/dashboard/products/new');
+    }, [clearProductForm, router]);
 
-    const openEditProduct = useCallback((product: Product) => {
-        setActiveSection('products');
-        setProductView('edit');
+    const setProductFromRecord = useCallback((product: Product) => {
         setEditProduct(product);
+        setLoadedProductId(product.id);
 
         const productImages = Array.isArray(product.images) ? product.images : [];
         const derivedImages = (productImages.length ? productImages : (product.image ? [product.image] : []))
@@ -201,7 +205,7 @@ export function SellerDashboard(props: {
 
         setProductForm({
             name: product.name,
-            sku: '',
+            sku: product.sku ? String(product.sku) : '',
             description: product.description,
             categoryId: product.category.id,
             price: String(product.price),
@@ -230,6 +234,54 @@ export function SellerDashboard(props: {
         }));
         setVariants(variantDrafts);
     }, []);
+
+    const openEditProduct = useCallback((product: Product) => {
+        setProductFromRecord(product);
+        router.push(`/dashboard/products/${product.id}`);
+    }, [router, setProductFromRecord]);
+
+    const handleSwitchRole = useCallback(async () => {
+        try {
+            setSwitchingRole(true);
+            const res = await fetch('/api/auth/switch-role', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to switch role');
+            window.location.href = '/dashboard';
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Failed to switch role';
+            setMessage({ type: 'error', text: msg });
+        } finally {
+            setSwitchingRole(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (pathname === '/dashboard/products/new') {
+            setLoadedProductId(null);
+            clearProductForm();
+        }
+    }, [pathname, clearProductForm]);
+
+    useEffect(() => {
+        async function load() {
+            if (!productRouteId) return;
+            if (loadedProductId === productRouteId) return;
+
+            const inList = products.find((p) => p.id === productRouteId);
+            if (inList) {
+                setProductFromRecord(inList);
+                return;
+            }
+
+            const res = await fetch(`/api/products/${productRouteId}`);
+            const data = await res.json();
+            if (res.ok && data.product) {
+                setProductFromRecord(data.product);
+            }
+        }
+
+        load();
+    }, [loadedProductId, productRouteId, products, setProductFromRecord]);
 
     const handleProductSubmit = useCallback(async () => {
         try {
@@ -310,7 +362,7 @@ export function SellerDashboard(props: {
             setTimeout(() => setMessage({ type: '', text: '' }), 2500);
 
             await fetchProducts();
-            setProductView('list');
+            router.push('/dashboard/products');
             clearProductForm();
             setImages(uploadedImages);
             setVariants(uploadedVariants);
@@ -320,7 +372,7 @@ export function SellerDashboard(props: {
             const msg = err instanceof Error ? err.message : 'Failed to save product';
             setMessage({ type: 'error', text: msg });
         }
-    }, [clearProductForm, editProduct, fetchProducts, images, productForm, variants]);
+    }, [clearProductForm, editProduct, fetchProducts, images, productForm, router, variants]);
 
     const deleteProduct = useCallback(
         async (id: string) => {
@@ -371,37 +423,34 @@ export function SellerDashboard(props: {
 
                 <nav className="admin-nav">
                     <button className={`admin-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`}
-                        onClick={() => setActiveSection('dashboard')}>
+                        onClick={() => router.push('/dashboard')}>
                         <span className="admin-nav-icon">▦</span>
                         Dashboard
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'products' ? 'active' : ''}`}
-                        onClick={() => {
-                            setActiveSection('products');
-                            setProductView('list');
-                        }}>
+                        onClick={() => router.push('/dashboard/products')}>
                         <span className="admin-nav-icon">🧊</span>
                         Products
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'orders' ? 'active' : ''}`}
-                        onClick={() => setActiveSection('orders')}>
+                        onClick={() => router.push('/dashboard/orders')}>
                         <span className="admin-nav-icon">🧾</span>
                         Orders
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'customers' ? 'active' : ''}`}
-                        onClick={() => setActiveSection('customers')} disabled>
+                        onClick={() => router.push('/dashboard/customers')}>
                         <span className="admin-nav-icon">👥</span>
                         Customers
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'reports' ? 'active' : ''}`}
-                        onClick={() => setActiveSection('reports')} disabled>
+                        onClick={() => router.push('/dashboard/reports')}>
                         <span className="admin-nav-icon">📊</span>
                         Reports
                     </button>
                 </nav>
 
                 <div className="admin-sidebar-footer">
-                    <button className="admin-nav-item" onClick={() => setActiveSection('settings')} disabled>
+                    <button className={`admin-nav-item ${activeSection === 'settings' ? 'active' : ''}`} onClick={() => router.push('/dashboard/settings')}>
                         <span className="admin-nav-icon">⚙️</span>
                         Settings
                     </button>
@@ -422,7 +471,7 @@ export function SellerDashboard(props: {
                 <header className="admin-topbar">
                     <div className="admin-topbar-left">
                         {showBack && (
-                            <button className="icon-btn" onClick={() => setProductView('list')} aria-label="Back">
+                            <button className="icon-btn" onClick={() => router.push('/dashboard/products')} aria-label="Back">
                                 ←
                             </button>
                         )}
@@ -432,7 +481,7 @@ export function SellerDashboard(props: {
                     <div className="admin-topbar-actions">
                         {activeSection === 'products' && productView === 'edit' ? (
                             <>
-                                <button className="btn btn-secondary" onClick={() => { clearProductForm(); setProductView('list'); }}>
+                                <button className="btn btn-secondary" onClick={() => { clearProductForm(); router.push('/dashboard/products'); }}>
                                     Discard
                                 </button>
                                 <button className="btn btn-primary" onClick={handleProductSubmit} disabled={uploading}>
