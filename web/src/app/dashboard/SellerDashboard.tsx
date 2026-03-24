@@ -55,6 +55,16 @@ interface Order {
     items: OrderItem[];
 }
 
+interface Customer {
+    id: string;
+    name: string;
+    phone?: string | null;
+    address?: string | null;
+    type: 'CASH' | 'BORROWER';
+    photoUrl?: string | null;
+    createdAt: string;
+}
+
 type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
 type ProductView = 'list' | 'edit';
 
@@ -107,6 +117,7 @@ export function SellerDashboard(props: {
 
     const [products, setProducts] = useState<Product[]>([]);
     const [orders, setOrders] = useState<Order[]>([]);
+    const [customers, setCustomers] = useState<Customer[]>([]);
     const [loading, setLoading] = useState(true);
     const [switchingRole, setSwitchingRole] = useState(false);
     const [loadedProductId, setLoadedProductId] = useState<string | null>(null);
@@ -136,6 +147,15 @@ export function SellerDashboard(props: {
 
     const [variants, setVariants] = useState<VariantDraft[]>([]);
 
+    const [customerForm, setCustomerForm] = useState({
+        name: '',
+        phone: '',
+        address: '',
+        type: 'CASH' as Customer['type'],
+    });
+    const [customerPhoto, setCustomerPhoto] = useState<{ file: File | null; preview: string }>(() => ({ file: null, preview: '' }));
+    const [savingCustomer, setSavingCustomer] = useState(false);
+
     const makeKey = useCallback(() => `${Date.now()}-${Math.random().toString(16).slice(2)}`, []);
 
     const fetchProducts = useCallback(async () => {
@@ -152,14 +172,20 @@ export function SellerDashboard(props: {
         if (res.ok) setOrders(data.orders);
     }, []);
 
+    const fetchCustomers = useCallback(async () => {
+        const res = await fetch('/api/customers');
+        const data = await res.json();
+        if (res.ok) setCustomers(data.customers);
+    }, []);
+
     useEffect(() => {
         async function init() {
             setLoading(true);
-            await Promise.all([fetchProducts(), fetchOrders()]);
+            await Promise.all([fetchProducts(), fetchOrders(), fetchCustomers()]);
             setLoading(false);
         }
         init();
-    }, [fetchProducts, fetchOrders]);
+    }, [fetchProducts, fetchOrders, fetchCustomers]);
 
     const clearProductForm = useCallback(() => {
         setEditProduct(null);
@@ -182,6 +208,11 @@ export function SellerDashboard(props: {
         });
         setImages([]);
         setVariants([]);
+    }, []);
+
+    const clearCustomerForm = useCallback(() => {
+        setCustomerForm({ name: '', phone: '', address: '', type: 'CASH' });
+        setCustomerPhoto({ file: null, preview: '' });
     }, []);
 
     const openCreateProduct = useCallback(() => {
@@ -373,6 +404,52 @@ export function SellerDashboard(props: {
             setMessage({ type: 'error', text: msg });
         }
     }, [clearProductForm, editProduct, fetchProducts, images, productForm, router, variants]);
+
+    const handleCustomerSubmit = useCallback(async () => {
+        try {
+            if (!customerForm.name.trim()) {
+                setMessage({ type: 'error', text: 'Customer name is required' });
+                return;
+            }
+
+            setSavingCustomer(true);
+
+            let photoUrl = '';
+            if (customerPhoto.file) {
+                const fd = new FormData();
+                fd.append('file', customerPhoto.file);
+                const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+                const upData = await upRes.json();
+                if (!upRes.ok) throw new Error(upData.error || 'Photo upload failed');
+                photoUrl = upData.url;
+            }
+
+            const res = await fetch('/api/customers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: customerForm.name,
+                    phone: customerForm.phone,
+                    address: customerForm.address,
+                    type: customerForm.type,
+                    photoUrl,
+                }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to save customer');
+
+            setMessage({ type: 'success', text: 'Customer added!' });
+            setTimeout(() => setMessage({ type: '', text: '' }), 2500);
+            clearCustomerForm();
+            await fetchCustomers();
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Failed to save customer';
+            setMessage({ type: 'error', text: msg });
+        } finally {
+            setSavingCustomer(false);
+        }
+    }, [clearCustomerForm, customerForm, customerPhoto.file, fetchCustomers]);
 
     const deleteProduct = useCallback(
         async (id: string) => {
@@ -990,7 +1067,169 @@ export function SellerDashboard(props: {
                         </div>
                     )}
 
-                    {(activeSection === 'customers' || activeSection === 'reports' || activeSection === 'settings') && (
+                    {activeSection === 'customers' && (
+                        <div className="admin-editor-grid">
+                            <div className="admin-col">
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div>
+                                            <div className="admin-card-title">➕ Add New Customer</div>
+                                            <div className="admin-card-sub">Save your buyer details for faster orders</div>
+                                        </div>
+                                        <button className="link-btn" type="button" onClick={clearCustomerForm}>
+                                            Reset
+                                        </button>
+                                    </div>
+
+                                    <div className="customer-photo-row">
+                                        <label className="customer-photo" aria-label="Upload customer photo">
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={(e) => {
+                                                    const file = e.target.files?.[0] || null;
+                                                    if (!file) return;
+                                                    const preview = URL.createObjectURL(file);
+                                                    setCustomerPhoto({ file, preview });
+                                                    e.currentTarget.value = '';
+                                                }}
+                                            />
+                                            {customerPhoto.preview ? (
+                                                <img src={customerPhoto.preview} alt="Customer" />
+                                            ) : (
+                                                <div className="customer-photo-inner">
+                                                    <div style={{ fontSize: '1.3rem' }}>📷</div>
+                                                    <div style={{ fontSize: '0.75rem' }}>Photo</div>
+                                                </div>
+                                            )}
+                                        </label>
+
+                                        <div style={{ minWidth: 0 }}>
+                                            <div className="form-group" style={{ marginBottom: 0 }}>
+                                                <label className="form-label">Customer Type</label>
+                                                <div className="segmented">
+                                                    <button
+                                                        type="button"
+                                                        className={`segmented-btn ${customerForm.type === 'CASH' ? 'active' : ''}`}
+                                                        onClick={() => setCustomerForm((p) => ({ ...p, type: 'CASH' }))}
+                                                    >
+                                                        CASH
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={`segmented-btn ${customerForm.type === 'BORROWER' ? 'active' : ''}`}
+                                                        onClick={() => setCustomerForm((p) => ({ ...p, type: 'BORROWER' }))}
+                                                    >
+                                                        BORROWER
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="form-label">Customer Name</label>
+                                        <input
+                                            className="form-input"
+                                            placeholder="e.g. Ravi Traders"
+                                            value={customerForm.name}
+                                            onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
+                                        />
+                                    </div>
+
+                                    <div className="form-grid-2">
+                                        <div className="form-group">
+                                            <label className="form-label">Phone</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="e.g. +91 98xxxxxx"
+                                                value={customerForm.phone}
+                                                onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label className="form-label">Address</label>
+                                            <input
+                                                className="form-input"
+                                                placeholder="City, Area"
+                                                value={customerForm.address}
+                                                onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+                                        <button className="btn btn-secondary" type="button" onClick={clearCustomerForm} disabled={savingCustomer}>
+                                            Cancel
+                                        </button>
+                                        <button className="btn btn-primary" type="button" onClick={handleCustomerSubmit} disabled={savingCustomer}>
+                                            {savingCustomer ? 'Saving…' : 'Save Customer'}
+                                        </button>
+                                    </div>
+                                </section>
+
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div>
+                                            <div className="admin-card-title">👥 Customers</div>
+                                            <div className="admin-card-sub">{customers.length} total</div>
+                                        </div>
+                                    </div>
+
+                                    {customers.length === 0 ? (
+                                        <div className="empty-state" style={{ padding: '2rem 1rem' }}>
+                                            <div className="empty-state-icon">👥</div>
+                                            <p className="empty-state-text">No customers yet. Add your first customer above.</p>
+                                        </div>
+                                    ) : (
+                                        <div className="customer-list">
+                                            {customers.slice(0, 8).map((c) => (
+                                                <div key={c.id} className="customer-row">
+                                                    <div className="customer-row-left">
+                                                        <div className="customer-avatar">
+                                                            {c.photoUrl ? <img src={c.photoUrl} alt={c.name} /> : '👤'}
+                                                        </div>
+                                                        <div style={{ minWidth: 0 }}>
+                                                            <div className="customer-name">{c.name}</div>
+                                                            <div className="customer-sub text-secondary text-sm">
+                                                                {(c.phone || '—')}{c.address ? ` • ${c.address}` : ''}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div className={`customer-badge ${c.type === 'BORROWER' ? 'borrower' : 'cash'}`}>{c.type}</div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </section>
+                            </div>
+
+                            <div className="admin-col">
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div>
+                                            <div className="admin-card-title">📌 Customer Onboarding</div>
+                                            <div className="admin-card-sub">A quick checklist</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="text-secondary" style={{ lineHeight: 1.65 }}>
+                                        <div className="font-bold" style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+                                            Tips
+                                        </div>
+                                        <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
+                                            <li>Add a clear name (shop name)</li>
+                                            <li>Phone helps confirm orders faster</li>
+                                            <li>Set type: CASH or BORROWER</li>
+                                            <li>Keep address short and searchable</li>
+                                        </ul>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    )}
+
+                    {(activeSection === 'reports' || activeSection === 'settings') && (
                         <div className="empty-state">
                             <div className="empty-state-icon">🛠️</div>
                             <p className="empty-state-text">This section is not implemented yet.</p>
