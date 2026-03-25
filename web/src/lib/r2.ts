@@ -120,7 +120,7 @@ export async function getObjectFromR2(key: string): Promise<{ body: ReadableStre
         }
 
         // Fallback: buffer into memory.
-        const bytes = await new Response(body as any).arrayBuffer();
+        const bytes = await new Response(body as BodyInit).arrayBuffer();
         return {
             body: new Response(bytes).body as ReadableStream<Uint8Array>,
             contentType: out.ContentType ?? null,

@@ -1,0 +1,10 @@
+{
+  "name": "wholesale-monorepo",
+  "private": true,
+  "scripts": {
+    "pr:web": "npm --prefix web run pr",
+    "pr:buyer": "npm --prefix buyer-app run pr",
+    "pr:seller": "npm --prefix seller-app run pr",
+    "pr": "npm run pr:web && npm run pr:buyer && npm run pr:seller"
+  }
+}

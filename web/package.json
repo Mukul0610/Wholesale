@@ -8,8 +8,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "typecheck": "tsc --noEmit",
     "start": "next start",
     "lint": "eslint",
+    "migrate:deploy": "prisma migrate deploy",
+    "pr": "npm run lint && npm run typecheck && npm run build && npm run migrate:deploy && npm run test:coverage --if-present",
     "seed": "npx tsx prisma/seed.ts",
     "postinstall": "prisma generate"
   },
