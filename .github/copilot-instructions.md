@@ -22,3 +22,10 @@ After every code change, run quality checks in each touched project before sendi
 - If a check fails, fix the issue and rerun the same checks.
 - If a required check is not configured in a project, clearly call it out and continue with available checks.
 - In final responses, summarize which checks were run and whether they passed.
+
+## Environment Variables Contract
+
+- Keep `env.example` updated whenever environment variables are added, removed, or renamed anywhere in the application.
+- Ensure `env.example` includes every required variable used by `web/`, `buyer-app/`, and `seller-app` with safe placeholder values only.
+- Never place real secrets, production credentials, API keys, tokens, private URLs, or personal data in `env.example`.
+- Use descriptive placeholder values (for example, `your_api_key_here`) and add brief inline comments only when a variable's purpose is not obvious.
