@@ -11,8 +11,10 @@
     "typecheck": "tsc --noEmit",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "migrate:deploy": "prisma migrate deploy",
-    "pr": "npm run lint && npm run typecheck && npm run build && npm run migrate:deploy && npm run test:coverage --if-present",
+    "pr": "npm run lint && npm run typecheck && npm run build && npm run migrate:deploy && npm run test:coverage",
     "seed": "npx tsx prisma/seed.ts",
     "postinstall": "prisma generate"
   },
@@ -32,6 +34,7 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^3.2.4",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
@@ -40,6 +43,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }
