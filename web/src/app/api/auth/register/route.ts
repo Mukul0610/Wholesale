@@ -4,6 +4,7 @@ import { signToken } from '@/lib/auth';
 import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
 import { Prisma } from '@prisma/client';
 import { createAppLogger } from '@/lib/logger';
+import { ROLES, STORAGE_KEYS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.register');
 
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Phone, OTP, name, and role are required' }, { status: 400 });
         }
 
-        if (!['BUYER', 'SELLER'].includes(role)) {
+        if (![ROLES.BUYER, ROLES.SELLER].includes(role)) {
             return NextResponse.json({ error: 'Role must be BUYER or SELLER' }, { status: 400 });
         }
 
@@ -42,14 +43,15 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        const token = signToken({ userId: user.id, email: user.email, phone: user.phone, role: user.role, name: user.name });
+        const userRole = user.role === ROLES.SELLER ? ROLES.SELLER : ROLES.BUYER;
+        const token = signToken({ userId: user.id, email: user.email, phone: user.phone, role: userRole, name: user.name });
 
         const response = NextResponse.json({
-            user: { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role },
+            user: { id: user.id, email: user.email, phone: user.phone, name: user.name, role: userRole },
             token,
         });
 
-        response.cookies.set('token', token, {
+        response.cookies.set(STORAGE_KEYS.token, token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',

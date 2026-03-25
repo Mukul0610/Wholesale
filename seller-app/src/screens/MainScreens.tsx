@@ -2,23 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, RefreshControl, Alert, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
-import { SELLER_ROLE, STORAGE_KEYS } from '../constants';
+import { API_ENDPOINTS, ROLES, STORAGE_KEYS } from '../constants';
+import type { Category, Order, Product } from '../types';
 import { colors, commonStyles, statusColor } from '../theme';
-
-interface Product {
-    id: string; name: string; description: string; price: number; minOrder: number; unit: string;
-    stock: number; image: string | null;
-    category: { id: string; name: string; icon?: string };
-    seller: { id: string; name: string };
-}
-
-interface Category { id: string; name: string; icon: string; }
-
-interface Order {
-    id: string; status: string; total: number; createdAt: string;
-    buyer: { id: string; name: string; email: string; phone?: string; address?: string };
-    items: { id: string; quantity: number; price: number; product: Product }[];
-}
 
 // ==== DASHBOARD / PRODUCTS ====
 export function ProductsScreen({ navigation }: { navigation: any }) {
@@ -35,9 +21,9 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
     const fetchData = useCallback(async () => {
         try {
             const [prodData, catData, ordData] = await Promise.all([
-                api.get('/api/products?sellerId=me'),
-                api.get('/api/categories'),
-                api.get('/api/orders'),
+                api.get(`${API_ENDPOINTS.resources.products}?sellerId=me`),
+                api.get(API_ENDPOINTS.resources.categories),
+                api.get(API_ENDPOINTS.resources.orders),
             ]);
             setProducts(prodData.products);
             setCategories(catData.categories);
@@ -71,9 +57,9 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
     const handleSave = async () => {
         try {
             if (editId) {
-                await api.put(`/api/products/${editId}`, form);
+                await api.put(`${API_ENDPOINTS.resources.products}/${editId}`, form);
             } else {
-                await api.post('/api/products', form);
+                await api.post(API_ENDPOINTS.resources.products, form);
             }
             setShowModal(false);
             fetchData();
@@ -88,7 +74,7 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
             { text: 'Cancel', style: 'cancel' },
             {
                 text: 'Delete', style: 'destructive', onPress: async () => {
-                    try { await api.delete(`/api/products/${id}`); fetchData(); } catch { }
+                    try { await api.delete(`${API_ENDPOINTS.resources.products}/${id}`); fetchData(); } catch { }
                 }
             },
         ]);
@@ -232,7 +218,7 @@ export function OrdersScreen() {
 
     const fetchOrders = useCallback(async () => {
         try {
-            const data = await api.get('/api/orders');
+            const data = await api.get(API_ENDPOINTS.resources.orders);
             setOrders(data.orders);
         } catch { }
     }, []);
@@ -246,7 +232,7 @@ export function OrdersScreen() {
             { text: 'Cancel', style: 'cancel' },
             {
                 text: 'Yes', onPress: async () => {
-                    try { await api.put(`/api/orders/${orderId}`, { status }); fetchOrders(); } catch { }
+                    try { await api.put(`${API_ENDPOINTS.resources.orders}/${orderId}`, { status }); fetchOrders(); } catch { }
                 }
             },
         ]);
@@ -363,7 +349,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                     <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || 'Seller'}</Text>
                     <Text style={commonStyles.subtitle}>{user?.email}</Text>
                     <View style={{ backgroundColor: 'rgba(108,92,231,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 }}>
-                        <Text style={{ color: colors.accentSecondary, fontWeight: '600', fontSize: 12 }}>{SELLER_ROLE}</Text>
+                        <Text style={{ color: colors.accentSecondary, fontWeight: '600', fontSize: 12 }}>{ROLES.SELLER}</Text>
                     </View>
                 </View>
 

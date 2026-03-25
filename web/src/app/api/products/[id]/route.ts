@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { deleteFromR2 } from '@/lib/r2';
 import { createAppLogger } from '@/lib/logger';
+import { CUSTOMER_TYPES, PRICE_MODES, ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.products.byId');
 
@@ -40,7 +41,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
             return NextResponse.json({ error: 'Product not found' }, { status: 404 });
         }
 
-        if (user?.role === 'SELLER') {
+        if (user?.role === ROLES.SELLER) {
             return NextResponse.json({ product });
         }
 
@@ -48,19 +49,19 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         const isPublic = Boolean(product.seller?.storePublic);
         let accessType: 'CASH' | 'BORROWER' | null = null;
 
-        if (!isPublic && user?.role === 'BUYER' && viewerPhone) {
+        if (!isPublic && user?.role === ROLES.BUYER && viewerPhone) {
             const access = await prisma.customer.findFirst({
                 where: { sellerId: product.sellerId, phone: viewerPhone },
                 select: { type: true },
             });
-            if (access) accessType = access.type === 'BORROWER' ? 'BORROWER' : 'CASH';
+            if (access) accessType = access.type === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH;
         }
 
         const canSee = isPublic || Boolean(accessType);
         const effectivePrice = canSee
             ? isPublic
                 ? product.price
-                : product.price + (accessType === 'BORROWER' ? (product.profitBorrow ?? 0) : (product.profitCash ?? 0))
+                : product.price + (accessType === CUSTOMER_TYPES.BORROWER ? (product.profitBorrow ?? 0) : (product.profitCash ?? 0))
             : 0;
 
         return NextResponse.json({
@@ -68,7 +69,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
                 ...product,
                 price: canSee ? effectivePrice : 0,
                 priceVisible: canSee,
-                priceMode: isPublic ? 'BASE' : accessType,
+                priceMode: isPublic ? PRICE_MODES.BASE : accessType,
             },
         });
     } catch (error) {
@@ -80,7 +81,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== 'SELLER') {
+        if (!user || user.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can update products' }, { status: 403 });
         }
 
@@ -161,7 +162,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== 'SELLER') {
+        if (!user || user.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can delete products' }, { status: 403 });
         }
 

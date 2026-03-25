@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
+import { CUSTOMER_TYPES, ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.orders');
 
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
 
         const where: Record<string, unknown> = {};
 
-        if (user.role === 'BUYER') {
+        if (user.role === ROLES.BUYER) {
             where.buyerId = user.userId;
         } else {
             // Seller sees orders containing their products
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== 'BUYER') {
+        if (!user || user.role !== ROLES.BUYER) {
             return NextResponse.json({ error: 'Only buyers can place orders' }, { status: 403 });
         }
 
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
                     );
                 }
 
-                const add = access.type === 'BORROWER' ? (product.profitBorrow ?? 0) : (product.profitCash ?? 0);
+                const add = access.type === CUSTOMER_TYPES.BORROWER ? (product.profitBorrow ?? 0) : (product.profitCash ?? 0);
                 unitPrice = product.price + add;
             }
 

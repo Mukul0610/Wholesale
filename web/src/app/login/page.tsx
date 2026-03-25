@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -18,7 +19,7 @@ export default function LoginPage() {
         setDevOtp(null);
         setSendingOtp(true);
         try {
-            const res = await fetch('/api/auth/otp/start', {
+            const res = await fetch(API_ENDPOINTS.auth.startOtp, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ phone }),
@@ -41,7 +42,7 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const res = await fetch('/api/auth/login', {
+            const res = await fetch(API_ENDPOINTS.auth.login, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ phone, otp }),
@@ -50,7 +51,7 @@ export default function LoginPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error);
 
-            router.push('/dashboard');
+            router.push(ROUTES.dashboard);
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : 'Login failed';
             setError(message);
@@ -110,7 +111,7 @@ export default function LoginPage() {
                 </form>
 
                 <p className="auth-link">
-                    Don&apos;t have an account? <a href="/register">Create one</a>
+                    Don&apos;t have an account? <a href={ROUTES.register}>Create one</a>
                 </p>
             </div>
         </div>

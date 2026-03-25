@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
+import { CUSTOMER_TYPES, PRICE_MODES, ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.products');
 
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
         });
 
         // Sellers see full product data.
-        if (user?.role === 'SELLER') {
+        if (user?.role === ROLES.SELLER) {
             return NextResponse.json({ products });
         }
 
@@ -43,13 +44,13 @@ export async function GET(request: NextRequest) {
         const sellerIds = Array.from(new Set(products.map((p) => p.sellerId)));
 
         const accessBySeller = new Map<string, 'CASH' | 'BORROWER'>();
-        if (user?.role === 'BUYER' && viewerPhone && sellerIds.length) {
+        if (user?.role === ROLES.BUYER && viewerPhone && sellerIds.length) {
             const matches = await prisma.customer.findMany({
                 where: { phone: viewerPhone, sellerId: { in: sellerIds } },
                 select: { sellerId: true, type: true },
             });
             for (const m of matches) {
-                accessBySeller.set(m.sellerId, m.type === 'BORROWER' ? 'BORROWER' : 'CASH');
+                accessBySeller.set(m.sellerId, m.type === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH);
             }
         }
 
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
                 if (isPublic) {
                     effectivePrice = p.price;
                 } else {
-                    const add = accessType === 'BORROWER' ? (p.profitBorrow ?? 0) : (p.profitCash ?? 0);
+                    const add = accessType === CUSTOMER_TYPES.BORROWER ? (p.profitBorrow ?? 0) : (p.profitCash ?? 0);
                     effectivePrice = p.price + add;
                 }
             }
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest) {
                 ...p,
                 price: canSee ? effectivePrice : 0,
                 priceVisible: canSee,
-                priceMode: isPublic ? 'BASE' : (accessType || null),
+                priceMode: isPublic ? PRICE_MODES.BASE : (accessType || null),
             };
         });
 
@@ -103,7 +104,7 @@ function asStringArray(value: unknown): string[] {
 export async function POST(request: NextRequest) {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== 'SELLER') {
+        if (!user || user.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can create products' }, { status: 403 });
         }
 

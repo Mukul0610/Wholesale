@@ -3,18 +3,19 @@ import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { normalizePhone } from '@/lib/phoneOtp';
 import { createAppLogger } from '@/lib/logger';
+import { CUSTOMER_TYPES, ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.customers');
 
 function normalizeCustomerType(value: unknown): 'CASH' | 'BORROWER' {
     const v = typeof value === 'string' ? value.trim().toUpperCase() : '';
-    return v === 'BORROWER' ? 'BORROWER' : 'CASH';
+    return v === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH;
 }
 
 export async function GET() {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== 'SELLER') {
+        if (!user || user.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can view customers' }, { status: 403 });
         }
 
@@ -33,7 +34,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== 'SELLER') {
+        if (!user || user.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can create customers' }, { status: 403 });
         }
 

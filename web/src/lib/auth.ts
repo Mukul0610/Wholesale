@@ -1,16 +1,9 @@
 import jwt from 'jsonwebtoken';
 import { cookies, headers } from 'next/headers';
-import { JWT_SECRET_FALLBACK } from './constants';
+import { JWT_SECRET_FALLBACK, STORAGE_KEYS } from './constants';
+import type { JWTPayload } from './types';
 
 const JWT_SECRET = process.env.JWT_SECRET || JWT_SECRET_FALLBACK;
-
-export interface JWTPayload {
-    userId: string;
-    email?: string | null;
-    phone?: string | null;
-    role: string;
-    name: string;
-}
 
 export function signToken(payload: JWTPayload): string {
     return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
@@ -26,7 +19,7 @@ export function verifyToken(token: string): JWTPayload | null {
 
 export async function getAuthUser(): Promise<JWTPayload | null> {
     const cookieStore = await cookies();
-    const token = cookieStore.get('token')?.value;
+    const token = cookieStore.get(STORAGE_KEYS.token)?.value;
 
     if (token) return verifyToken(token);
 

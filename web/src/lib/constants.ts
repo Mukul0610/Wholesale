@@ -3,6 +3,74 @@ export const OTP_SECRET_FALLBACK = 'otp-secret-dev';
 export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 
+export const ROLES = {
+	BUYER: 'BUYER',
+	SELLER: 'SELLER',
+} as const;
+
+export const CUSTOMER_TYPES = {
+	CASH: 'CASH',
+	BORROWER: 'BORROWER',
+} as const;
+
+export const ORDER_STATUSES = {
+	PENDING: 'PENDING',
+	CONFIRMED: 'CONFIRMED',
+	SHIPPED: 'SHIPPED',
+	DELIVERED: 'DELIVERED',
+	CANCELLED: 'CANCELLED',
+} as const;
+
+export const PRICE_MODES = {
+	BASE: 'BASE',
+	CASH: CUSTOMER_TYPES.CASH,
+	BORROWER: CUSTOMER_TYPES.BORROWER,
+} as const;
+
+export const API_ENDPOINTS = {
+	auth: {
+		me: '/api/auth/me',
+		login: '/api/auth/login',
+		logout: '/api/auth/logout',
+		register: '/api/auth/register',
+		switchRole: '/api/auth/switch-role',
+		startOtp: '/api/auth/otp/start',
+	},
+	resources: {
+		categories: '/api/categories',
+		products: '/api/products',
+		orders: '/api/orders',
+		customers: '/api/customers',
+		upload: '/api/upload',
+		sellerSettings: '/api/seller/settings',
+	},
+	files: '/api/files',
+} as const;
+
+export const ROUTES = {
+	login: '/login',
+	register: '/register',
+	dashboard: '/dashboard',
+	dashboardProducts: '/dashboard/products',
+	dashboardProductsNew: '/dashboard/products/new',
+	dashboardOrders: '/dashboard/orders',
+	dashboardCustomers: '/dashboard/customers',
+	dashboardReports: '/dashboard/reports',
+	dashboardSettings: '/dashboard/settings',
+} as const;
+
+export const STORAGE_KEYS = {
+	token: 'token',
+} as const;
+
+export const SELLER_SETTINGS_KEYS = {
+	storePublic: 'storePublic',
+} as const;
+
+export const FILE_STORAGE = {
+	productsPrefix: 'products',
+} as const;
+
 export const LOG_LEVELS = {
 	debug: 'debug',
 	info: 'info',

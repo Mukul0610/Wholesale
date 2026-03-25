@@ -2,28 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, RefreshControl, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
-import { BUYER_ROLE, STORAGE_KEYS } from '../constants';
+import { API_ENDPOINTS, ROLES, STORAGE_KEYS } from '../constants';
+import type { CartItem, Category, Order, Product } from '../types';
 import { colors, commonStyles, statusColor } from '../theme';
-
-interface Product {
-    id: string; name: string; description: string; price: number; minOrder: number; unit: string;
-    stock: number; image: string | null;
-    category: { id: string; name: string; icon?: string };
-    seller: { id: string; name: string };
-}
-
-interface Category {
-    id: string; name: string; icon: string;
-}
-
-interface CartItem {
-    product: Product; quantity: number;
-}
-
-interface Order {
-    id: string; status: string; total: number; createdAt: string;
-    items: { id: string; quantity: number; price: number; product: Product }[];
-}
 
 // ==== BROWSE PRODUCTS ====
 export function BrowseScreen({ navigation }: { navigation: any }) {
@@ -39,7 +20,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
             const params = new URLSearchParams();
             if (search) params.set('search', search);
             if (selectedCat) params.set('category', selectedCat);
-            const data = await api.get(`/api/products?${params}`);
+            const data = await api.get(`${API_ENDPOINTS.resources.products}?${params}`);
             setProducts(data.products);
         } catch (err: any) {
             Alert.alert('Error', err.message);
@@ -52,7 +33,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
     }, []);
 
     useEffect(() => {
-        api.get('/api/categories').then(d => setCategories(d.categories)).catch(() => { });
+        api.get(API_ENDPOINTS.resources.categories).then(d => setCategories(d.categories)).catch(() => { });
         fetchProducts();
         loadCart();
         const unsubscribe = navigation.addListener('focus', loadCart);
@@ -203,7 +184,7 @@ export function CartScreen({ navigation }: { navigation: any }) {
 
     const placeOrder = async () => {
         try {
-            await api.post('/api/orders', {
+            await api.post(API_ENDPOINTS.resources.orders, {
                 items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity })),
             });
             await AsyncStorage.removeItem(STORAGE_KEYS.cart);
@@ -291,7 +272,7 @@ export function OrdersScreen() {
 
     const fetchOrders = useCallback(async () => {
         try {
-            const data = await api.get('/api/orders');
+            const data = await api.get(API_ENDPOINTS.resources.orders);
             setOrders(data.orders);
         } catch { }
     }, []);
@@ -380,7 +361,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                     <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || 'User'}</Text>
                     <Text style={commonStyles.subtitle}>{user?.email}</Text>
                     <View style={{ backgroundColor: 'rgba(0,184,148,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 }}>
-                        <Text style={{ color: colors.success, fontWeight: '600', fontSize: 12 }}>{BUYER_ROLE}</Text>
+                        <Text style={{ color: colors.success, fontWeight: '600', fontSize: 12 }}>{ROLES.BUYER}</Text>
                     </View>
                 </View>
 

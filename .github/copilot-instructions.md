@@ -41,6 +41,16 @@ After every code change, run quality checks in each touched project before sendi
 - Import constants from these modules wherever needed and avoid repeating magic strings or values.
 - If a new constant is introduced during implementation, add it to the corresponding constants file in the same change.
 
+## Enums and Interfaces Organization Contract
+
+- Keep enums and interfaces in dedicated type modules instead of defining them inline in feature files.
+- Use one types entrypoint per app:
+	- `web/src/lib/types.ts`
+	- `buyer-app/src/types.ts`
+	- `seller-app/src/types.ts`
+- Import enums/interfaces from the app types entrypoint in components, screens, route handlers, and tests.
+- If a new enum or interface is needed during implementation, add it to the corresponding types entrypoint in the same change.
+
 ## Responsiveness for Web and Mobile
 
 - Build UI features to be fully responsive on both mobile and desktop by default.

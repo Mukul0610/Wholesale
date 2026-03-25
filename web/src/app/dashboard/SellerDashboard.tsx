@@ -2,68 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-
-interface User {
-    userId: string;
-    email: string;
-    name: string;
-    role: string;
-}
-
-interface Category {
-    id: string;
-    name: string;
-    icon?: string | null;
-    _count?: { products: number };
-}
-
-interface Product {
-    id: string;
-    name: string;
-    sku?: string | null;
-    description: string;
-    price: number;
-    profitCash?: number | null;
-    profitBorrow?: number | null;
-    minOrder: number;
-    unit: string;
-    stock: number;
-    image: string | null;
-    images?: string[];
-    material?: string | null;
-    soleType?: string | null;
-    weight?: string | null;
-    origin?: string | null;
-    variants?: Array<{ id: string; name: string; stock: number; image: string | null; sizes: string[] }>;
-    category: { id: string; name: string; icon?: string };
-    seller: { id: string; name: string };
-}
-
-interface OrderItem {
-    id: string;
-    quantity: number;
-    price: number;
-    product: Product;
-}
-
-interface Order {
-    id: string;
-    status: string;
-    total: number;
-    createdAt: string;
-    buyer: { id: string; name: string; email: string; phone?: string; address?: string };
-    items: OrderItem[];
-}
-
-interface Customer {
-    id: string;
-    name: string;
-    phone?: string | null;
-    address?: string | null;
-    type: 'CASH' | 'BORROWER';
-    photoUrl?: string | null;
-    createdAt: string;
-}
+import { API_ENDPOINTS, CUSTOMER_TYPES, ROUTES, SELLER_SETTINGS_KEYS } from '@/lib/constants';
+import type { AppUser, Category, Customer, Product, Order } from '@/lib/types';
 
 type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
 type ProductView = 'list' | 'edit';
@@ -86,7 +26,7 @@ type ImageDraft = {
 };
 
 export function SellerDashboard(props: {
-    user: User;
+    user: AppUser;
     categories: Category[];
     onLogout: () => Promise<void>;
 }) {
@@ -94,23 +34,23 @@ export function SellerDashboard(props: {
     const pathname = usePathname();
 
     const activeSection: SellerSection = useMemo(() => {
-        if (pathname.startsWith('/dashboard/products')) return 'products';
-        if (pathname.startsWith('/dashboard/orders')) return 'orders';
-        if (pathname.startsWith('/dashboard/customers')) return 'customers';
-        if (pathname.startsWith('/dashboard/reports')) return 'reports';
-        if (pathname.startsWith('/dashboard/settings')) return 'settings';
+        if (pathname.startsWith(ROUTES.dashboardProducts)) return 'products';
+        if (pathname.startsWith(ROUTES.dashboardOrders)) return 'orders';
+        if (pathname.startsWith(ROUTES.dashboardCustomers)) return 'customers';
+        if (pathname.startsWith(ROUTES.dashboardReports)) return 'reports';
+        if (pathname.startsWith(ROUTES.dashboardSettings)) return 'settings';
         return 'dashboard';
     }, [pathname]);
 
     const productView: ProductView = useMemo(() => {
         if (activeSection !== 'products') return 'list';
-        if (pathname === '/dashboard/products') return 'list';
+        if (pathname === ROUTES.dashboardProducts) return 'list';
         return 'edit';
     }, [activeSection, pathname]);
 
     const productRouteId = useMemo(() => {
         if (activeSection !== 'products') return null;
-        if (pathname === '/dashboard/products/new') return null;
+        if (pathname === ROUTES.dashboardProductsNew) return null;
         const m = pathname.match(/^\/dashboard\/products\/([^/]+)$/);
         return m ? decodeURIComponent(m[1]) : null;
     }, [activeSection, pathname]);
@@ -151,7 +91,7 @@ export function SellerDashboard(props: {
         name: '',
         phone: '',
         address: '',
-        type: 'CASH' as Customer['type'],
+        type: CUSTOMER_TYPES.CASH as Customer['type'],
     });
     const [customerPhoto, setCustomerPhoto] = useState<{ file: File | null; preview: string }>(() => ({ file: null, preview: '' }));
     const [savingCustomer, setSavingCustomer] = useState(false);
@@ -164,19 +104,19 @@ export function SellerDashboard(props: {
     const fetchProducts = useCallback(async () => {
         const params = new URLSearchParams();
         params.set('sellerId', props.user.userId);
-        const res = await fetch(`/api/products?${params}`);
+        const res = await fetch(`${API_ENDPOINTS.resources.products}?${params}`);
         const data = await res.json();
         if (res.ok) setProducts(data.products);
     }, [props.user.userId]);
 
     const fetchOrders = useCallback(async () => {
-        const res = await fetch('/api/orders');
+        const res = await fetch(API_ENDPOINTS.resources.orders);
         const data = await res.json();
         if (res.ok) setOrders(data.orders);
     }, []);
 
     const fetchCustomers = useCallback(async () => {
-        const res = await fetch('/api/customers');
+        const res = await fetch(API_ENDPOINTS.resources.customers);
         const data = await res.json();
         if (res.ok) setCustomers(data.customers);
     }, []);
@@ -193,9 +133,9 @@ export function SellerDashboard(props: {
     useEffect(() => {
         async function loadSettings() {
             if (activeSection !== 'settings') return;
-            const res = await fetch('/api/seller/settings');
+            const res = await fetch(API_ENDPOINTS.resources.sellerSettings);
             const data = await res.json();
-            if (res.ok) setStorePublic(Boolean(data?.settings?.storePublic));
+            if (res.ok) setStorePublic(Boolean(data?.settings?.[SELLER_SETTINGS_KEYS.storePublic]));
         }
         loadSettings();
     }, [activeSection]);
@@ -224,13 +164,13 @@ export function SellerDashboard(props: {
     }, []);
 
     const clearCustomerForm = useCallback(() => {
-        setCustomerForm({ name: '', phone: '', address: '', type: 'CASH' });
+        setCustomerForm({ name: '', phone: '', address: '', type: CUSTOMER_TYPES.CASH });
         setCustomerPhoto({ file: null, preview: '' });
     }, []);
 
     const openCreateProduct = useCallback(() => {
         clearProductForm();
-        router.push('/dashboard/products/new');
+        router.push(ROUTES.dashboardProductsNew);
     }, [clearProductForm, router]);
 
     const setProductFromRecord = useCallback((product: Product) => {
@@ -281,16 +221,16 @@ export function SellerDashboard(props: {
 
     const openEditProduct = useCallback((product: Product) => {
         setProductFromRecord(product);
-        router.push(`/dashboard/products/${product.id}`);
+        router.push(`${ROUTES.dashboardProducts}/${product.id}`);
     }, [router, setProductFromRecord]);
 
     const handleSwitchRole = useCallback(async () => {
         try {
             setSwitchingRole(true);
-            const res = await fetch('/api/auth/switch-role', { method: 'POST' });
+            const res = await fetch(API_ENDPOINTS.auth.switchRole, { method: 'POST' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to switch role');
-            window.location.href = '/dashboard';
+            window.location.href = ROUTES.dashboard;
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Failed to switch role';
             setMessage({ type: 'error', text: msg });
@@ -300,7 +240,7 @@ export function SellerDashboard(props: {
     }, []);
 
     useEffect(() => {
-        if (pathname === '/dashboard/products/new') {
+        if (pathname === ROUTES.dashboardProductsNew) {
             setLoadedProductId(null);
             clearProductForm();
         }
@@ -317,7 +257,7 @@ export function SellerDashboard(props: {
                 return;
             }
 
-            const res = await fetch(`/api/products/${productRouteId}`);
+            const res = await fetch(`${API_ENDPOINTS.resources.products}/${productRouteId}`);
             const data = await res.json();
             if (res.ok && data.product) {
                 setProductFromRecord(data.product);
@@ -338,7 +278,7 @@ export function SellerDashboard(props: {
                 if (img.file) {
                     const fd = new FormData();
                     fd.append('file', img.file);
-                    const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+                    const upRes = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: fd });
                     const upData = await upRes.json();
                     if (!upRes.ok) throw new Error(upData.error || 'Upload failed');
                     uploadedImages.push({ ...img, url: upData.url, file: null, preview: upData.url });
@@ -352,7 +292,7 @@ export function SellerDashboard(props: {
                 if (v.imageFile) {
                     const fd = new FormData();
                     fd.append('file', v.imageFile);
-                    const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+                    const upRes = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: fd });
                     const upData = await upRes.json();
                     if (!upRes.ok) throw new Error(upData.error || 'Upload failed');
                     uploadedVariants.push({ ...v, imageUrl: upData.url, imageFile: null, imagePreview: upData.url });
@@ -373,7 +313,7 @@ export function SellerDashboard(props: {
                 }))
                 .filter((v) => v.name.length > 0);
 
-            const url = editProduct ? `/api/products/${editProduct.id}` : '/api/products';
+            const url = editProduct ? `${API_ENDPOINTS.resources.products}/${editProduct.id}` : API_ENDPOINTS.resources.products;
             const method = editProduct ? 'PUT' : 'POST';
             const res = await fetch(url, {
                 method,
@@ -406,7 +346,7 @@ export function SellerDashboard(props: {
             setTimeout(() => setMessage({ type: '', text: '' }), 2500);
 
             await fetchProducts();
-            router.push('/dashboard/products');
+            router.push(ROUTES.dashboardProducts);
             clearProductForm();
             setImages(uploadedImages);
             setVariants(uploadedVariants);
@@ -431,13 +371,13 @@ export function SellerDashboard(props: {
             if (customerPhoto.file) {
                 const fd = new FormData();
                 fd.append('file', customerPhoto.file);
-                const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+                const upRes = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: fd });
                 const upData = await upRes.json();
                 if (!upRes.ok) throw new Error(upData.error || 'Photo upload failed');
                 photoUrl = upData.url;
             }
 
-            const res = await fetch('/api/customers', {
+            const res = await fetch(API_ENDPOINTS.resources.customers, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -468,7 +408,7 @@ export function SellerDashboard(props: {
         async (id: string) => {
             if (!confirm('Delete this product?')) return;
             try {
-                const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+                const res = await fetch(`${API_ENDPOINTS.resources.products}/${id}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error('Failed to delete');
                 await fetchProducts();
                 setMessage({ type: 'success', text: 'Product deleted' });
@@ -514,34 +454,34 @@ export function SellerDashboard(props: {
 
                 <nav className="admin-nav">
                     <button className={`admin-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`}
-                        onClick={() => router.push('/dashboard')}>
+                        onClick={() => router.push(ROUTES.dashboard)}>
                         <span className="admin-nav-icon">▦</span>
                         Dashboard
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'products' ? 'active' : ''}`}
-                        onClick={() => router.push('/dashboard/products')}>
+                        onClick={() => router.push(ROUTES.dashboardProducts)}>
                         <span className="admin-nav-icon">🧊</span>
                         Products
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'orders' ? 'active' : ''}`}
-                        onClick={() => router.push('/dashboard/orders')}>
+                        onClick={() => router.push(ROUTES.dashboardOrders)}>
                         <span className="admin-nav-icon">🧾</span>
                         Orders
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'customers' ? 'active' : ''}`}
-                        onClick={() => router.push('/dashboard/customers')}>
+                        onClick={() => router.push(ROUTES.dashboardCustomers)}>
                         <span className="admin-nav-icon">👥</span>
                         Customers
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'reports' ? 'active' : ''}`}
-                        onClick={() => router.push('/dashboard/reports')}>
+                        onClick={() => router.push(ROUTES.dashboardReports)}>
                         <span className="admin-nav-icon">📊</span>
                         Reports
                     </button>
                 </nav>
 
                 <div className="admin-sidebar-footer">
-                    <button className={`admin-nav-item ${activeSection === 'settings' ? 'active' : ''}`} onClick={() => router.push('/dashboard/settings')}>
+                    <button className={`admin-nav-item ${activeSection === 'settings' ? 'active' : ''}`} onClick={() => router.push(ROUTES.dashboardSettings)}>
                         <span className="admin-nav-icon">⚙️</span>
                         Settings
                     </button>
@@ -551,7 +491,7 @@ export function SellerDashboard(props: {
                     </button>
                     <button className="admin-logout" onClick={async () => {
                         await props.onLogout();
-                        router.push('/login');
+                        router.push(ROUTES.login);
                     }}>
                         Logout
                     </button>
@@ -562,7 +502,7 @@ export function SellerDashboard(props: {
                 <header className="admin-topbar">
                     <div className="admin-topbar-left">
                         {showBack && (
-                            <button className="icon-btn" onClick={() => router.push('/dashboard/products')} aria-label="Back">
+                            <button className="icon-btn" onClick={() => router.push(ROUTES.dashboardProducts)} aria-label="Back">
                                 ←
                             </button>
                         )}
@@ -572,7 +512,7 @@ export function SellerDashboard(props: {
                     <div className="admin-topbar-actions">
                         {activeSection === 'products' && productView === 'edit' ? (
                             <>
-                                <button className="btn btn-secondary" onClick={() => { clearProductForm(); router.push('/dashboard/products'); }}>
+                                <button className="btn btn-secondary" onClick={() => { clearProductForm(); router.push(ROUTES.dashboardProducts); }}>
                                     Discard
                                 </button>
                                 <button className="btn btn-primary" onClick={handleProductSubmit} disabled={uploading}>
@@ -1124,15 +1064,15 @@ export function SellerDashboard(props: {
                                                 <div className="segmented">
                                                     <button
                                                         type="button"
-                                                        className={`segmented-btn ${customerForm.type === 'CASH' ? 'active' : ''}`}
-                                                        onClick={() => setCustomerForm((p) => ({ ...p, type: 'CASH' }))}
+                                                        className={`segmented-btn ${customerForm.type === CUSTOMER_TYPES.CASH ? 'active' : ''}`}
+                                                        onClick={() => setCustomerForm((p) => ({ ...p, type: CUSTOMER_TYPES.CASH }))}
                                                     >
                                                         CASH
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        className={`segmented-btn ${customerForm.type === 'BORROWER' ? 'active' : ''}`}
-                                                        onClick={() => setCustomerForm((p) => ({ ...p, type: 'BORROWER' }))}
+                                                        className={`segmented-btn ${customerForm.type === CUSTOMER_TYPES.BORROWER ? 'active' : ''}`}
+                                                        onClick={() => setCustomerForm((p) => ({ ...p, type: CUSTOMER_TYPES.BORROWER }))}
                                                     >
                                                         BORROWER
                                                     </button>
@@ -1210,7 +1150,7 @@ export function SellerDashboard(props: {
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <div className={`customer-badge ${c.type === 'BORROWER' ? 'borrower' : 'cash'}`}>{c.type}</div>
+                                                    <div className={`customer-badge ${c.type === CUSTOMER_TYPES.BORROWER ? 'borrower' : 'cash'}`}>{c.type}</div>
                                                 </div>
                                             ))}
                                         </div>
@@ -1287,10 +1227,10 @@ export function SellerDashboard(props: {
                                             onClick={async () => {
                                                 try {
                                                     setSavingSettings(true);
-                                                    const res = await fetch('/api/seller/settings', {
+                                                    const res = await fetch(API_ENDPOINTS.resources.sellerSettings, {
                                                         method: 'PUT',
                                                         headers: { 'Content-Type': 'application/json' },
-                                                        body: JSON.stringify({ storePublic }),
+                                                        body: JSON.stringify({ [SELLER_SETTINGS_KEYS.storePublic]: storePublic }),
                                                     });
                                                     const data = await res.json();
                                                     if (!res.ok) throw new Error(data.error || 'Failed to save settings');

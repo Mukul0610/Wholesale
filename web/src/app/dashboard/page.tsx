@@ -4,25 +4,20 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SellerApp } from './SellerApp';
 import { BuyerDashboard } from './BuyerDashboard';
-
-interface User {
-    userId: string;
-    email: string;
-    name: string;
-    role: string;
-}
+import { API_ENDPOINTS, ROLES, ROUTES } from '@/lib/constants';
+import type { AppUser } from '@/lib/types';
 
 export default function DashboardPage() {
     const router = useRouter();
-    const [user, setUser] = useState<User | null>(null);
+    const [user, setUser] = useState<AppUser | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         async function init() {
-            const res = await fetch('/api/auth/me');
+            const res = await fetch(API_ENDPOINTS.auth.me);
             const data = await res.json();
             if (!res.ok || !data.user) {
-                router.push('/login');
+                router.push(ROUTES.login);
                 return;
             }
             setUser(data.user);
@@ -39,7 +34,7 @@ export default function DashboardPage() {
 
     if (!user) return null;
 
-    if (user.role === 'SELLER') {
+    if (user.role === ROLES.SELLER) {
         return <SellerApp initialUser={user} />;
     }
 

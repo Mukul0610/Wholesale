@@ -2,10 +2,20 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_ENDPOINTS, ROLES, ROUTES } from '@/lib/constants';
+import type { UserRole } from '@/lib/types';
+
+type RegisterForm = {
+    name: string;
+    role: UserRole;
+    phone: string;
+    address: string;
+    otp: string;
+};
 
 export default function RegisterPage() {
     const router = useRouter();
-    const [form, setForm] = useState({ name: '', role: 'BUYER', phone: '', address: '', otp: '' });
+    const [form, setForm] = useState<RegisterForm>({ name: '', role: ROLES.BUYER, phone: '', address: '', otp: '' });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [sendingOtp, setSendingOtp] = useState(false);
@@ -17,7 +27,7 @@ export default function RegisterPage() {
         setDevOtp(null);
         setSendingOtp(true);
         try {
-            const res = await fetch('/api/auth/otp/start', {
+            const res = await fetch(API_ENDPOINTS.auth.startOtp, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ phone: form.phone }),
@@ -40,7 +50,7 @@ export default function RegisterPage() {
         setLoading(true);
 
         try {
-            const res = await fetch('/api/auth/register', {
+            const res = await fetch(API_ENDPOINTS.auth.register, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(form),
@@ -49,7 +59,7 @@ export default function RegisterPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error);
 
-            router.push('/dashboard');
+            router.push(ROUTES.dashboard);
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : 'Registration failed';
             setError(message);
@@ -76,16 +86,16 @@ export default function RegisterPage() {
                 <form onSubmit={handleSubmit}>
                     <div className="role-selector">
                         <div
-                            className={`role-option ${form.role === 'BUYER' ? 'selected' : ''}`}
-                            onClick={() => setForm({ ...form, role: 'BUYER' })}
+                            className={`role-option ${form.role === ROLES.BUYER ? 'selected' : ''}`}
+                            onClick={() => setForm({ ...form, role: ROLES.BUYER })}
                         >
                             <span className="role-icon">🛒</span>
                             <span className="role-name">Buyer</span>
                             <span className="role-desc">Purchase wholesale products</span>
                         </div>
                         <div
-                            className={`role-option ${form.role === 'SELLER' ? 'selected' : ''}`}
-                            onClick={() => setForm({ ...form, role: 'SELLER' })}
+                            className={`role-option ${form.role === ROLES.SELLER ? 'selected' : ''}`}
+                            onClick={() => setForm({ ...form, role: ROLES.SELLER })}
                         >
                             <span className="role-icon">📦</span>
                             <span className="role-name">Seller</span>
@@ -129,7 +139,7 @@ export default function RegisterPage() {
                 </form>
 
                 <p className="auth-link">
-                    Already have an account? <a href="/login">Sign in</a>
+                    Already have an account? <a href={ROUTES.login}>Sign in</a>
                 </p>
             </div>
         </div>

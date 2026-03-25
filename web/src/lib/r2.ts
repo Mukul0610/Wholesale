@@ -1,5 +1,6 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { Readable } from 'stream';
+import { API_ENDPOINTS } from './constants';
 
 function requireEnv(name: string): string {
     const value = process.env[name];
@@ -42,18 +43,20 @@ function publicUrlForKey(key: string): string {
     if (base) {
         return `${base.replace(/\/+$/, '')}/${key}`;
     }
-    return `/api/files/${key}`;
+    return `${API_ENDPOINTS.files}/${key}`;
 }
 
 function keyFromUrlOrKey(urlOrKey: string): string {
-    if (urlOrKey.startsWith('/api/files/')) {
-        return urlOrKey.slice('/api/files/'.length);
+    const apiFilesPrefix = `${API_ENDPOINTS.files}/`;
+    if (urlOrKey.startsWith(apiFilesPrefix)) {
+        return urlOrKey.slice(apiFilesPrefix.length);
     }
 
     if (urlOrKey.startsWith('http://') || urlOrKey.startsWith('https://')) {
         const url = new URL(urlOrKey);
         const path = url.pathname.replace(/^\/+/, '');
-        return path.startsWith('api/files/') ? path.slice('api/files/'.length) : path;
+        const normalizedApiFilesPath = `${API_ENDPOINTS.files.replace(/^\/+/, '')}/`;
+        return path.startsWith(normalizedApiFilesPath) ? path.slice(normalizedApiFilesPath.length) : path;
     }
 
     return urlOrKey;

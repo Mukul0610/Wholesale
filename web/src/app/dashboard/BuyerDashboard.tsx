@@ -2,62 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
+import type { AppUser, CartItem, Category, Order, Product } from '@/lib/types';
 
-interface User {
-    userId: string;
-    email?: string | null;
-    phone?: string | null;
-    name: string;
-    role: string;
-}
-
-interface Category {
-    id: string;
-    name: string;
-    icon: string;
-    _count: { products: number };
-}
-
-interface Product {
-    id: string;
-    name: string;
-    description: string;
-    price: number;
-    priceVisible?: boolean;
-    priceMode?: 'BASE' | 'CASH' | 'BORROWER' | null;
-    minOrder: number;
-    unit: string;
-    stock: number;
-    image: string | null;
-    category: { id: string; name: string; icon?: string };
-    seller: { id: string; name: string };
-}
-
-interface OrderItem {
-    id: string;
-    quantity: number;
-    price: number;
-    product: Product;
-}
-
-interface Order {
-    id: string;
-    status: string;
-    total: number;
-    createdAt: string;
-    buyer: { id: string; name: string; email: string; phone?: string; address?: string };
-    items: OrderItem[];
-}
-
-interface CartItem {
-    product: Product;
-    quantity: number;
-}
-
-export function BuyerDashboard(props: { initialUser: User }) {
+export function BuyerDashboard(props: { initialUser: AppUser }) {
     const router = useRouter();
 
-    const [user, setUser] = useState<User>(props.initialUser);
+    const [user, setUser] = useState<AppUser>(props.initialUser);
     const [products, setProducts] = useState<Product[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [orders, setOrders] = useState<Order[]>([]);
@@ -74,20 +25,20 @@ export function BuyerDashboard(props: { initialUser: User }) {
         const params = new URLSearchParams();
         if (search) params.set('search', search);
         if (selectedCategory) params.set('category', selectedCategory);
-        const res = await fetch(`/api/products?${params}`);
+        const res = await fetch(`${API_ENDPOINTS.resources.products}?${params}`);
         const data = await res.json();
         if (res.ok) setProducts(data.products);
     }, [search, selectedCategory]);
 
     const fetchOrders = useCallback(async () => {
-        const res = await fetch('/api/orders');
+        const res = await fetch(API_ENDPOINTS.resources.orders);
         const data = await res.json();
         if (res.ok) setOrders(data.orders);
     }, []);
 
     useEffect(() => {
         async function init() {
-            const catRes = await fetch('/api/categories');
+            const catRes = await fetch(API_ENDPOINTS.resources.categories);
             const catData = await catRes.json();
             if (catRes.ok) setCategories(catData.categories);
 
@@ -102,18 +53,18 @@ export function BuyerDashboard(props: { initialUser: User }) {
     }, [fetchProducts, fetchOrders, search, selectedCategory]);
 
     const handleLogout = async () => {
-        await fetch('/api/auth/logout', { method: 'POST' });
-        router.push('/login');
+        await fetch(API_ENDPOINTS.auth.logout, { method: 'POST' });
+        router.push(ROUTES.login);
     };
 
     const handleSwitchRole = async () => {
         try {
             setSwitchingRole(true);
-            const res = await fetch('/api/auth/switch-role', { method: 'POST' });
+            const res = await fetch(API_ENDPOINTS.auth.switchRole, { method: 'POST' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to switch role');
             setUser(data.user);
-            window.location.href = '/dashboard';
+            window.location.href = ROUTES.dashboard;
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Failed to switch role';
             setMessage({ type: 'error', text: msg });
@@ -161,7 +112,7 @@ export function BuyerDashboard(props: { initialUser: User }) {
 
     const placeOrder = async () => {
         try {
-            const res = await fetch('/api/orders', {
+            const res = await fetch(API_ENDPOINTS.resources.orders, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ items: cart.map((item) => ({ productId: item.product.id, quantity: item.quantity })) }),

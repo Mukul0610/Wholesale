@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
-import { SELLER_ROLE, STORAGE_KEYS } from '../constants';
+import { API_ENDPOINTS, ROLES, STORAGE_KEYS } from '../constants';
 import { colors, commonStyles } from '../theme';
 
 export function LoginScreen({ navigation }: { navigation: any }) {
@@ -20,8 +20,8 @@ export function LoginScreen({ navigation }: { navigation: any }) {
         if (!email || !password) return Alert.alert('Error', 'Please fill all fields');
         setLoading(true);
         try {
-            const data = await api.post('/api/auth/login', { email, password });
-            if (data.user.role !== SELLER_ROLE) {
+            const data = await api.post(API_ENDPOINTS.auth.login, { email, password });
+            if (data.user.role !== ROLES.SELLER) {
                 Alert.alert('Error', 'This app is for sellers only. Please use the buyer app.');
                 return;
             }
@@ -71,7 +71,7 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
         if (!form.name || !form.email || !form.password) return Alert.alert('Error', 'Please fill required fields');
         setLoading(true);
         try {
-            const data = await api.post('/api/auth/register', { ...form, role: SELLER_ROLE });
+            const data = await api.post(API_ENDPOINTS.auth.register, { ...form, role: ROLES.SELLER });
             await AsyncStorage.setItem(STORAGE_KEYS.token, data.token);
             await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
             navigation.replace('Main');

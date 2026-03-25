@@ -3,35 +3,23 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SellerDashboard } from './SellerDashboard';
+import { API_ENDPOINTS, ROLES, ROUTES } from '@/lib/constants';
+import type { AppUser, Category } from '@/lib/types';
 
-interface User {
-    userId: string;
-    email: string;
-    name: string;
-    role: string;
-}
-
-interface Category {
-    id: string;
-    name: string;
-    icon?: string | null;
-    _count?: { products: number };
-}
-
-export function SellerApp(props: { initialUser?: User }) {
+export function SellerApp(props: { initialUser?: AppUser }) {
     const router = useRouter();
 
-    const [user, setUser] = useState<User | null>(props.initialUser ?? null);
+    const [user, setUser] = useState<AppUser | null>(props.initialUser ?? null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(!props.initialUser);
 
     useEffect(() => {
         async function loadMe() {
             if (user) return;
-            const res = await fetch('/api/auth/me');
+            const res = await fetch(API_ENDPOINTS.auth.me);
             const data = await res.json();
             if (!res.ok || !data.user) {
-                router.push('/login');
+                router.push(ROUTES.login);
                 return;
             }
             setUser(data.user);
@@ -42,12 +30,12 @@ export function SellerApp(props: { initialUser?: User }) {
     useEffect(() => {
         async function loadCategories() {
             if (!user) return;
-            if (user.role !== 'SELLER') {
-                router.replace('/dashboard');
+            if (user.role !== ROLES.SELLER) {
+                router.replace(ROUTES.dashboard);
                 return;
             }
 
-            const res = await fetch('/api/categories');
+            const res = await fetch(API_ENDPOINTS.resources.categories);
             const data = await res.json();
             if (res.ok) setCategories(data.categories);
             setLoading(false);
@@ -56,8 +44,8 @@ export function SellerApp(props: { initialUser?: User }) {
     }, [router, user]);
 
     const handleLogout = async () => {
-        await fetch('/api/auth/logout', { method: 'POST' });
-        router.push('/login');
+        await fetch(API_ENDPOINTS.auth.logout, { method: 'POST' });
+        router.push(ROUTES.login);
     };
 
     if (loading) {
@@ -68,7 +56,7 @@ export function SellerApp(props: { initialUser?: User }) {
         );
     }
 
-    if (!user || user.role !== 'SELLER') return null;
+    if (!user || user.role !== ROLES.SELLER) return null;
 
     return <SellerDashboard user={user} categories={categories} onLogout={handleLogout} />;
 }
