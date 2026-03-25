@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.products');
 
 export async function GET(request: NextRequest) {
     try {
@@ -75,7 +78,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({ products: sanitized });
     } catch (error) {
-        console.error('Products GET error:', error);
+        logger.error('Products GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }
@@ -196,7 +199,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ product }, { status: 201 });
     } catch (error) {
-        console.error('Products POST error:', error);
+        logger.error('Products POST error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

@@ -3,6 +3,9 @@ import { getAuthUser } from '@/lib/auth';
 import { uploadToR2 } from '@/lib/r2';
 import { randomUUID } from 'crypto';
 import path from 'path';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.upload');
 
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -40,7 +43,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ url });
     } catch (error) {
-        console.error('Upload error:', error);
+        logger.error('Upload error', undefined, error);
 
         const message = error instanceof Error ? error.message : 'Upload failed';
         if (message.startsWith('Missing required env var: R2_')) {

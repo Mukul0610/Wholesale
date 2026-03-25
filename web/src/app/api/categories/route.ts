@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.categories');
 
 export async function GET() {
     try {
@@ -9,7 +12,7 @@ export async function GET() {
         });
         return NextResponse.json({ categories });
     } catch (error) {
-        console.error('Categories GET error:', error);
+        logger.error('Categories GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

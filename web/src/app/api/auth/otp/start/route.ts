@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createPhoneOtp, isDevOtpReturnAllowed, normalizePhone } from '@/lib/phoneOtp';
 import { sendSms, smsProviderStatus } from '@/lib/sms';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.auth.otp.start');
 
 export async function POST(request: NextRequest) {
     try {
@@ -21,7 +24,7 @@ export async function POST(request: NextRequest) {
             } catch (err: unknown) {
                 const status = smsProviderStatus();
                 const msg = err instanceof Error ? err.message : 'SMS send failed';
-                console.error('OTP SMS send error:', msg);
+                logger.error('OTP SMS send error', { phone, providerConfigured: status.configured, errorMessage: msg }, err);
                 return NextResponse.json(
                     {
                         error: status.configured
@@ -38,10 +41,10 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ sent: true, otp: code, expiresAt });
         }
 
-        console.log(`[OTP] ${phone}: ${code} (expires ${expiresAt.toISOString()})`);
+        logger.info('OTP generated in development mode', { phone, expiresAt: expiresAt.toISOString() });
         return NextResponse.json({ sent: true, expiresAt });
     } catch (error) {
-        console.error('OTP start error:', error);
+        logger.error('OTP start error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

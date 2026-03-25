@@ -3,6 +3,9 @@ import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/auth';
 import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
 import { Prisma } from '@prisma/client';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.auth.register');
 
 export async function POST(request: NextRequest) {
     try {
@@ -67,7 +70,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        console.error('Register error:', error);
+        logger.error('Register error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

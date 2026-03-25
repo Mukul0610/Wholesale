@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { deleteFromR2 } from '@/lib/r2';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.products.byId');
 
 function parseOptionalFloat(value: unknown): number | undefined {
     if (value === null || value === undefined || value === '') return undefined;
@@ -69,7 +72,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
             },
         });
     } catch (error) {
-        console.error('Product GET error:', error);
+        logger.error('Product GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }
@@ -150,7 +153,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
         return NextResponse.json({ product: updated });
     } catch (error) {
-        console.error('Product PUT error:', error);
+        logger.error('Product PUT error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }
@@ -183,7 +186,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
                 try {
                     await deleteFromR2(url);
                 } catch (r2Err) {
-                    console.warn('Failed to delete R2 image (continuing with product delete):', r2Err);
+                    logger.warn('Failed to delete R2 image while deleting product', { imageUrl: url }, r2Err);
                 }
             })
         );
@@ -191,7 +194,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
         await prisma.product.delete({ where: { id } });
         return NextResponse.json({ message: 'Product deleted' });
     } catch (error) {
-        console.error('Product DELETE error:', error);
+        logger.error('Product DELETE error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.seller.settings');
 
 export async function GET() {
     try {
@@ -16,7 +19,7 @@ export async function GET() {
 
         return NextResponse.json({ settings: { storePublic: seller?.storePublic ?? false } });
     } catch (error) {
-        console.error('Seller settings GET error:', error);
+        logger.error('Seller settings GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }
@@ -39,7 +42,7 @@ export async function PUT(request: NextRequest) {
 
         return NextResponse.json({ settings: updated });
     } catch (error) {
-        console.error('Seller settings PUT error:', error);
+        logger.error('Seller settings PUT error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

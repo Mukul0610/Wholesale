@@ -4,6 +4,10 @@ export const STORAGE_KEYS = {
     token: 'token',
     user: 'user',
     cart: 'cart',
+    logs: 'app_logs',
 } as const;
 
 export const BUYER_ROLE = 'BUYER';
+
+export const DEFAULT_LOG_LEVEL = 'info';
+export const MAX_PERSISTED_LOG_ENTRIES = 1000;

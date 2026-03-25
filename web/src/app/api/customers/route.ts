@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { normalizePhone } from '@/lib/phoneOtp';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.customers');
 
 function normalizeCustomerType(value: unknown): 'CASH' | 'BORROWER' {
     const v = typeof value === 'string' ? value.trim().toUpperCase() : '';
@@ -22,7 +25,7 @@ export async function GET() {
 
         return NextResponse.json({ customers });
     } catch (error) {
-        console.error('Customers GET error:', error);
+        logger.error('Customers GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ customer }, { status: 201 });
     } catch (error) {
-        console.error('Customers POST error:', error);
+        logger.error('Customers POST error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

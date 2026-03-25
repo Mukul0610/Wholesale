@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/auth';
 import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
+import { createAppLogger } from '@/lib/logger';
+
+const logger = createAppLogger('api.auth.login');
 
 export async function POST(request: NextRequest) {
     try {
@@ -40,7 +43,7 @@ export async function POST(request: NextRequest) {
 
         return response;
     } catch (error) {
-        console.error('Login error:', error);
+        logger.error('Login error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

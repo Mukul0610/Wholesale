@@ -49,3 +49,13 @@ After every code change, run quality checks in each touched project before sendi
 - Avoid fixed widths/heights that break layouts on smaller screens unless there is a clear product requirement.
 - Ensure navigation, forms, tables, cards, dialogs, and dashboard widgets remain usable on touch devices and narrow viewports.
 - When adding or updating UI tests, include assertions for responsive behavior whenever practical.
+
+## Logging and Observability Contract
+
+- Use structured, centralized logging in all apps. Avoid adding new direct `console.log`, `console.warn`, or `console.error` calls in feature code.
+- For `web/`, use `web/src/lib/logger.ts` and per-feature logger scopes (for example, `api.orders`).
+- For local development in `web/`, persist logs to the local filesystem (JSONL) to support debugging and auditability.
+- Keep log entries searchable: include stable fields such as `scope`, `message`, `level`, and contextual metadata.
+- Keep automatic log purging enabled via retention settings to control storage growth and support compliance.
+- For `buyer-app/` and `seller-app/`, use the centralized app logger and include request-level details (method/path/status/duration) for API calls.
+- When detailed logging is required, enable it through environment configuration (`LOG_DETAILED` or `EXPO_PUBLIC_LOG_DETAILED`) rather than scattered code changes.
