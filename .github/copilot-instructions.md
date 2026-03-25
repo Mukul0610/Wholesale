@@ -29,3 +29,12 @@ After every code change, run quality checks in each touched project before sendi
 - Ensure `env.example` includes every required variable used by `web/`, `buyer-app/`, and `seller-app` with safe placeholder values only.
 - Never place real secrets, production credentials, API keys, tokens, private URLs, or personal data in `env.example`.
 - Use descriptive placeholder values (for example, `your_api_key_here`) and add brief inline comments only when a variable's purpose is not obvious.
+
+## Responsiveness for Web and Mobile
+
+- Build UI features to be fully responsive on both mobile and desktop by default.
+- For `web/`, implement responsive layouts with mobile-first CSS and verify behavior at common breakpoints (for example: 320px, 768px, 1024px, and 1440px).
+- For `buyer-app/` and `seller-app/`, ensure screens adapt correctly to small and large phone sizes and tablet form factors.
+- Avoid fixed widths/heights that break layouts on smaller screens unless there is a clear product requirement.
+- Ensure navigation, forms, tables, cards, dialogs, and dashboard widgets remain usable on touch devices and narrow viewports.
+- When adding or updating UI tests, include assertions for responsive behavior whenever practical.
