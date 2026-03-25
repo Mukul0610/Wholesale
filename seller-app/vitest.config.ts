@@ -8,7 +8,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
-      include: ['src/api.ts', 'src/theme.ts'],
+      include: ['src/api.ts', 'src/theme.ts', 'src/screens/AuthScreens.tsx', 'src/screens/MainScreens.tsx'],
       exclude: ['src/**/*.d.ts'],
       thresholds: {
         lines: 90,

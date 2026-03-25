@@ -1,0 +1,242 @@
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BrowseScreen, CartScreen, OrdersScreen, ProfileScreen } from './MainScreens';
+import { api } from '../api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
+
+vi.mock('react-native', async () => {
+  const actual = await vi.importActual<any>('react-native-web');
+  return {
+    ...actual,
+    Alert: { alert: vi.fn() },
+    Platform: { ...actual.Platform, OS: 'web' },
+  };
+});
+
+vi.mock('../api', () => ({
+  api: {
+    get: vi.fn(),
+    post: vi.fn(),
+  },
+}));
+
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: vi.fn(),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+    multiRemove: vi.fn(),
+  },
+}));
+
+describe('buyer MainScreens', () => {
+  const navigation = {
+    navigate: vi.fn(),
+    replace: vi.fn(),
+    addListener: vi.fn(() => vi.fn()),
+  };
+
+  const product = {
+    id: 'p1',
+    name: 'Rice',
+    description: 'Basmati',
+    price: 120,
+    minOrder: 2,
+    unit: 'kg',
+    stock: 10,
+    image: null,
+    category: { id: 'c1', name: 'Grains', icon: '🌾' },
+    seller: { id: 's1', name: 'Seller A' },
+  };
+
+  const product2 = {
+    ...product,
+    id: 'p2',
+    name: 'Dal',
+    minOrder: 1,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (AsyncStorage.getItem as any).mockResolvedValue(null);
+    (api.get as any).mockImplementation((url: string) => {
+      if (url.startsWith('/api/products')) return Promise.resolve({ products: [product] });
+      if (url === '/api/categories') return Promise.resolve({ categories: [{ id: 'c1', name: 'Grains', icon: '🌾' }] });
+      if (url === '/api/orders') {
+        return Promise.resolve({
+          orders: [
+            {
+              id: 'o1',
+              status: 'PENDING',
+              total: 240,
+              createdAt: '2026-03-17T00:00:00.000Z',
+              items: [{ id: 'oi1', quantity: 2, price: 120, product }],
+            },
+          ],
+        });
+      }
+      return Promise.resolve({});
+    });
+  });
+
+  it('loads browse data and adds item to cart', async () => {
+    const { findByText, getByText } = render(<BrowseScreen navigation={navigation} />);
+
+    await findByText('Rice');
+    fireEvent.click(getByText('🛒 Add to Cart'));
+    fireEvent.click(getByText('🛒 Add to Cart'));
+
+    await waitFor(() => {
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        'cart',
+        JSON.stringify([{ product, quantity: 4 }]),
+      );
+      expect(Alert.alert).toHaveBeenCalledWith('Added', 'Rice added to cart');
+    });
+
+    fireEvent.click(getByText('Rice'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ProductDetail', { product });
+
+    fireEvent.click(getByText('🌾 Grains'));
+    fireEvent.click(getByText('All'));
+
+    fireEvent.click(getByText('🛒'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Cart');
+  });
+
+  it('shows error when product fetch fails', async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url.startsWith('/api/products')) return Promise.reject(new Error('Network error'));
+      if (url === '/api/categories') return Promise.resolve({ categories: [] });
+      return Promise.resolve({});
+    });
+
+    render(<BrowseScreen navigation={navigation} />);
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Network error');
+    });
+  });
+
+  it('renders out-of-stock state in browse list', async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url.startsWith('/api/products')) return Promise.resolve({ products: [{ ...product, stock: 0 }] });
+      if (url === '/api/categories') return Promise.resolve({ categories: [{ id: 'c1', name: 'Grains', icon: '🌾' }] });
+      return Promise.resolve({});
+    });
+
+    const { findByText, queryByText } = render(<BrowseScreen navigation={navigation} />);
+
+    await findByText('Out of stock');
+    expect(queryByText('🛒 Add to Cart')).toBeNull();
+  });
+
+  it('handles cart checkout and order placement', async () => {
+    (AsyncStorage.getItem as any).mockResolvedValue(
+      JSON.stringify([{ product, quantity: 2 }]),
+    );
+    (api.post as any).mockResolvedValue({ id: 'o1' });
+
+    const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
+    await findByText('Rice');
+
+    fireEvent.click(getByText('Place Order'));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/api/orders', {
+        items: [{ productId: 'p1', quantity: 2 }],
+      });
+      expect(AsyncStorage.removeItem).toHaveBeenCalledWith('cart');
+      expect(navigation.navigate).toHaveBeenCalledWith('Orders');
+    });
+  });
+
+  it('updates quantity and removes item in cart', async () => {
+    (AsyncStorage.getItem as any).mockResolvedValue(
+      JSON.stringify([
+        { product, quantity: 3 },
+        { product: product2, quantity: 1 },
+      ]),
+    );
+
+    const { findByText, getByText, getAllByText } = render(<CartScreen navigation={navigation} />);
+    await findByText('Rice');
+    await findByText('Dal');
+
+    fireEvent.click(getAllByText('+')[0]);
+    await waitFor(() => {
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        'cart',
+        JSON.stringify([
+          { product, quantity: 4 },
+          { product: product2, quantity: 1 },
+        ]),
+      );
+    });
+
+    fireEvent.click(getAllByText('−')[0]);
+    await waitFor(() => {
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        'cart',
+        JSON.stringify([
+          { product, quantity: 3 },
+          { product: product2, quantity: 1 },
+        ]),
+      );
+    });
+
+    fireEvent.click(getAllByText('🗑️')[0]);
+    await waitFor(() => {
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        'cart',
+        JSON.stringify([{ product: product2, quantity: 1 }]),
+      );
+    });
+  });
+
+  it('handles order placement error and empty cart navigation', async () => {
+    (api.post as any).mockRejectedValue(new Error('Order failed'));
+    (AsyncStorage.getItem as any).mockResolvedValue(
+      JSON.stringify([{ product, quantity: 2 }]),
+    );
+
+    const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
+    await findByText('Rice');
+
+    fireEvent.click(getByText('Place Order'));
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Order failed');
+    });
+
+    (AsyncStorage.getItem as any).mockResolvedValueOnce(null);
+    const empty = render(<CartScreen navigation={navigation} />);
+    await empty.findByText('Your cart is empty');
+    fireEvent.click(empty.getByText('Browse Products'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Browse');
+  });
+
+  it('renders orders list', async () => {
+    const { findByText } = render(<OrdersScreen />);
+
+    await findByText('PENDING');
+    await findByText('Rice × 2');
+  });
+
+  it('shows user and logs out from profile', async () => {
+    (AsyncStorage.getItem as any).mockResolvedValue(
+      JSON.stringify({ name: 'Buyer One', email: 'buyer1@example.com' }),
+    );
+
+    const { findByText, getByText } = render(<ProfileScreen navigation={navigation} />);
+    await findByText('Buyer One');
+
+    fireEvent.click(getByText('Logout'));
+
+    await waitFor(() => {
+      expect(AsyncStorage.multiRemove).toHaveBeenCalledWith(['token', 'user', 'cart']);
+      expect(navigation.replace).toHaveBeenCalledWith('Login');
+    });
+  });
+});
