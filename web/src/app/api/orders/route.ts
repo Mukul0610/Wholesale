@@ -48,6 +48,11 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Only buyers can place orders' }, { status: 403 });
         }
 
+        const buyerPhone = typeof user.phone === 'string' && user.phone.trim().length > 0 ? user.phone.trim() : null;
+        if (!buyerPhone) {
+            return NextResponse.json({ error: 'Phone number is required to place orders' }, { status: 400 });
+        }
+
         const { items } = await request.json();
         // items: [{ productId, quantity }]
 
@@ -60,7 +65,10 @@ export async function POST(request: NextRequest) {
         const orderItems: { productId: string; quantity: number; price: number }[] = [];
 
         for (const item of items) {
-            const product = await prisma.product.findUnique({ where: { id: item.productId } });
+            const product = await prisma.product.findUnique({
+                where: { id: item.productId },
+                include: { seller: { select: { id: true, storePublic: true } } },
+            });
             if (!product) {
                 return NextResponse.json({ error: `Product ${item.productId} not found` }, { status: 404 });
             }
@@ -70,9 +78,31 @@ export async function POST(request: NextRequest) {
             if (product.stock < item.quantity) {
                 return NextResponse.json({ error: `Insufficient stock for ${product.name}` }, { status: 400 });
             }
-            const lineTotal = product.price * item.quantity;
+
+            // Pricing rules:
+            // - If seller store is public => base price
+            // - Else only onboarded customer phones can see/order, price depends on CASH/BORROWER
+            let unitPrice = product.price;
+            if (!product.seller.storePublic) {
+                const access = await prisma.customer.findFirst({
+                    where: { sellerId: product.sellerId, phone: buyerPhone },
+                    select: { type: true },
+                });
+
+                if (!access) {
+                    return NextResponse.json(
+                        { error: `You don't have access to pricing for this seller yet.` },
+                        { status: 403 }
+                    );
+                }
+
+                const add = access.type === 'BORROWER' ? (product.profitBorrow ?? 0) : (product.profitCash ?? 0);
+                unitPrice = product.price + add;
+            }
+
+            const lineTotal = unitPrice * item.quantity;
             total += lineTotal;
-            orderItems.push({ productId: product.id, quantity: item.quantity, price: product.price });
+            orderItems.push({ productId: product.id, quantity: item.quantity, price: unitPrice });
         }
 
         const order = await prisma.order.create({

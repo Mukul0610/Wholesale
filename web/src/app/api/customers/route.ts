@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
+import { normalizePhone } from '@/lib/phoneOtp';
 
 function normalizeCustomerType(value: unknown): 'CASH' | 'BORROWER' {
     const v = typeof value === 'string' ? value.trim().toUpperCase() : '';
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
         const name = typeof body?.name === 'string' ? body.name.trim() : '';
-        const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+        const phone = normalizePhone(body?.phone);
         const address = typeof body?.address === 'string' ? body.address.trim() : '';
         const type = normalizeCustomerType(body?.type);
         const photoUrl = typeof body?.photoUrl === 'string' ? body.photoUrl.trim() : '';

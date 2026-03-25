@@ -156,6 +156,9 @@ export function SellerDashboard(props: {
     const [customerPhoto, setCustomerPhoto] = useState<{ file: File | null; preview: string }>(() => ({ file: null, preview: '' }));
     const [savingCustomer, setSavingCustomer] = useState(false);
 
+    const [storePublic, setStorePublic] = useState(false);
+    const [savingSettings, setSavingSettings] = useState(false);
+
     const makeKey = useCallback(() => `${Date.now()}-${Math.random().toString(16).slice(2)}`, []);
 
     const fetchProducts = useCallback(async () => {
@@ -186,6 +189,16 @@ export function SellerDashboard(props: {
         }
         init();
     }, [fetchProducts, fetchOrders, fetchCustomers]);
+
+    useEffect(() => {
+        async function loadSettings() {
+            if (activeSection !== 'settings') return;
+            const res = await fetch('/api/seller/settings');
+            const data = await res.json();
+            if (res.ok) setStorePublic(Boolean(data?.settings?.storePublic));
+        }
+        loadSettings();
+    }, [activeSection]);
 
     const clearProductForm = useCallback(() => {
         setEditProduct(null);
@@ -1229,7 +1242,96 @@ export function SellerDashboard(props: {
                         </div>
                     )}
 
-                    {(activeSection === 'reports' || activeSection === 'settings') && (
+                    {activeSection === 'settings' && (
+                        <div className="admin-editor-grid">
+                            <div className="admin-col">
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div>
+                                            <div className="admin-card-title">⚙️ Store Settings</div>
+                                            <div className="admin-card-sub">Control who can see pricing</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="form-label">Store Visibility</label>
+                                        <div className="segmented">
+                                            <button
+                                                type="button"
+                                                className={`segmented-btn ${storePublic ? '' : 'active'}`}
+                                                onClick={() => setStorePublic(false)}
+                                            >
+                                                PRIVATE
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`segmented-btn ${storePublic ? 'active' : ''}`}
+                                                onClick={() => setStorePublic(true)}
+                                            >
+                                                PUBLIC
+                                            </button>
+                                        </div>
+                                        <div className="text-secondary text-sm" style={{ marginTop: '0.5rem', lineHeight: 1.5 }}>
+                                            {storePublic
+                                                ? 'Public: Anyone can browse your products and see base price.'
+                                                : 'Private: Only customers you onboard (by phone) can see prices and place orders.'}
+                                        </div>
+                                    </div>
+
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                        <button
+                                            className="btn btn-primary"
+                                            type="button"
+                                            disabled={savingSettings}
+                                            onClick={async () => {
+                                                try {
+                                                    setSavingSettings(true);
+                                                    const res = await fetch('/api/seller/settings', {
+                                                        method: 'PUT',
+                                                        headers: { 'Content-Type': 'application/json' },
+                                                        body: JSON.stringify({ storePublic }),
+                                                    });
+                                                    const data = await res.json();
+                                                    if (!res.ok) throw new Error(data.error || 'Failed to save settings');
+                                                    setMessage({ type: 'success', text: 'Settings saved' });
+                                                    setTimeout(() => setMessage({ type: '', text: '' }), 2000);
+                                                } catch (err: unknown) {
+                                                    const msg = err instanceof Error ? err.message : 'Failed to save settings';
+                                                    setMessage({ type: 'error', text: msg });
+                                                } finally {
+                                                    setSavingSettings(false);
+                                                }
+                                            }}
+                                        >
+                                            {savingSettings ? 'Saving…' : 'Save Settings'}
+                                        </button>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <div className="admin-col">
+                                <section className="admin-card">
+                                    <div className="admin-card-head">
+                                        <div>
+                                            <div className="admin-card-title">ℹ️ How Pricing Works</div>
+                                            <div className="admin-card-sub">Based on store mode + customer type</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="text-secondary" style={{ lineHeight: 1.65 }}>
+                                        <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
+                                            <li>Public store shows base price to everyone.</li>
+                                            <li>Private store shows price only to onboarded customer phones.</li>
+                                            <li>Onboarded CASH customers see base + Cash profit.</li>
+                                            <li>Onboarded BORROWER customers see base + Borrower profit.</li>
+                                        </ul>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeSection === 'reports' && (
                         <div className="empty-state">
                             <div className="empty-state-icon">🛠️</div>
                             <p className="empty-state-text">This section is not implemented yet.</p>

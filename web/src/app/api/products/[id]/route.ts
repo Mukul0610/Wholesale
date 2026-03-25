@@ -22,11 +22,12 @@ function asStringArray(value: unknown): string[] {
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
+        const user = await getAuthUser();
         const { id } = await params;
         const product = await prisma.product.findUnique({
             where: { id },
             include: {
-                seller: { select: { id: true, name: true, phone: true, address: true } },
+                seller: { select: { id: true, name: true, phone: true, address: true, storePublic: true } },
                 category: true,
                 variants: true,
             },
@@ -36,7 +37,37 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
             return NextResponse.json({ error: 'Product not found' }, { status: 404 });
         }
 
-        return NextResponse.json({ product });
+        if (user?.role === 'SELLER') {
+            return NextResponse.json({ product });
+        }
+
+        const viewerPhone = typeof user?.phone === 'string' && user.phone.trim().length > 0 ? user.phone.trim() : null;
+        const isPublic = Boolean(product.seller?.storePublic);
+        let accessType: 'CASH' | 'BORROWER' | null = null;
+
+        if (!isPublic && user?.role === 'BUYER' && viewerPhone) {
+            const access = await prisma.customer.findFirst({
+                where: { sellerId: product.sellerId, phone: viewerPhone },
+                select: { type: true },
+            });
+            if (access) accessType = access.type === 'BORROWER' ? 'BORROWER' : 'CASH';
+        }
+
+        const canSee = isPublic || Boolean(accessType);
+        const effectivePrice = canSee
+            ? isPublic
+                ? product.price
+                : product.price + (accessType === 'BORROWER' ? (product.profitBorrow ?? 0) : (product.profitCash ?? 0))
+            : 0;
+
+        return NextResponse.json({
+            product: {
+                ...product,
+                price: canSee ? effectivePrice : 0,
+                priceVisible: canSee,
+                priceMode: isPublic ? 'BASE' : accessType,
+            },
+        });
     } catch (error) {
         console.error('Product GET error:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

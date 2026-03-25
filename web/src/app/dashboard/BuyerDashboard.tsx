@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 
 interface User {
     userId: string;
-    email: string;
+    email?: string | null;
+    phone?: string | null;
     name: string;
     role: string;
 }
@@ -22,6 +23,8 @@ interface Product {
     name: string;
     description: string;
     price: number;
+    priceVisible?: boolean;
+    priceMode?: 'BASE' | 'CASH' | 'BORROWER' | null;
     minOrder: number;
     unit: string;
     stock: number;
@@ -153,7 +156,8 @@ export function BuyerDashboard(props: { initialUser: User }) {
         setCart((prev) => prev.filter((item) => item.product.id !== productId));
     };
 
-    const cartTotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const cartHasLockedPrice = cart.some((item) => !item.product.priceVisible);
+    const cartTotal = cartHasLockedPrice ? 0 : cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
     const placeOrder = async () => {
         try {
@@ -294,10 +298,16 @@ export function BuyerDashboard(props: { initialUser: User }) {
                                         <div className="product-card-body">
                                             <div className="product-card-category">{product.category?.name}</div>
                                             <div className="product-card-name">{product.name}</div>
-                                            <div className="product-card-price">
-                                                ₹{product.price.toLocaleString()}
-                                                <span style={{ fontSize: '0.8rem', fontWeight: 400 }}>/{product.unit}</span>
-                                            </div>
+                                            {product.priceVisible ? (
+                                                <div className="product-card-price">
+                                                    ₹{product.price.toLocaleString()}
+                                                    <span style={{ fontSize: '0.8rem', fontWeight: 400 }}>/{product.unit}</span>
+                                                </div>
+                                            ) : (
+                                                <div className="text-secondary text-sm" style={{ marginTop: '0.35rem' }}>
+                                                    🔒 Price visible only to approved customers
+                                                </div>
+                                            )}
                                             <div className="product-card-meta">
                                                 <span>
                                                     Min: {product.minOrder} {product.unit}s
@@ -308,9 +318,9 @@ export function BuyerDashboard(props: { initialUser: User }) {
                                                 <button
                                                     className="btn btn-primary btn-sm w-full"
                                                     onClick={() => addToCart(product)}
-                                                    disabled={product.stock === 0}
+                                                    disabled={product.stock === 0 || !product.priceVisible}
                                                 >
-                                                    {product.stock === 0 ? 'Out of Stock' : '🛒 Add to Cart'}
+                                                    {product.stock === 0 ? 'Out of Stock' : !product.priceVisible ? 'Request Access' : '🛒 Add to Cart'}
                                                 </button>
                                             </div>
                                         </div>
@@ -389,7 +399,7 @@ export function BuyerDashboard(props: { initialUser: User }) {
                                         <div className="cart-item-info">
                                             <div className="cart-item-name">{item.product.name}</div>
                                             <div className="cart-item-price">
-                                                ₹{item.product.price.toLocaleString()}/{item.product.unit}
+                                                {item.product.priceVisible ? `₹${item.product.price.toLocaleString()}/${item.product.unit}` : '🔒 Price locked'}
                                             </div>
                                             <div className="cart-item-qty">
                                                 <button onClick={() => updateCartQty(item.product.id, -1)}>−</button>
@@ -399,7 +409,7 @@ export function BuyerDashboard(props: { initialUser: User }) {
                                         </div>
                                         <div>
                                             <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>
-                                                ₹{(item.product.price * item.quantity).toLocaleString()}
+                                                {item.product.priceVisible ? `₹${(item.product.price * item.quantity).toLocaleString()}` : '—'}
                                             </div>
                                             <button className="btn btn-danger btn-sm" onClick={() => removeFromCart(item.product.id)}>
                                                 🗑️
@@ -420,12 +430,21 @@ export function BuyerDashboard(props: { initialUser: User }) {
                                             WebkitTextFillColor: 'transparent',
                                         }}
                                     >
-                                        ₹{cartTotal.toLocaleString()}
+                                            {cartHasLockedPrice ? '—' : `₹${cartTotal.toLocaleString()}`}
                                     </span>
                                 </div>
-                                <button className="btn btn-primary w-full btn-lg" onClick={placeOrder}>
+                                <button
+                                    className="btn btn-primary w-full btn-lg"
+                                    onClick={placeOrder}
+                                        disabled={cartHasLockedPrice}
+                                >
                                     Place Order
                                 </button>
+                                    {cartHasLockedPrice && (
+                                        <div className="text-secondary text-sm" style={{ marginTop: '0.5rem' }}>
+                                            Remove locked items before checkout.
+                                        </div>
+                                    )}
                             </div>
                         )}
                     </div>

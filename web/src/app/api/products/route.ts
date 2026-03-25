@@ -4,6 +4,7 @@ import { getAuthUser } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
     try {
+        const user = await getAuthUser();
         const { searchParams } = new URL(request.url);
         const category = searchParams.get('category');
         const search = searchParams.get('search');
@@ -22,14 +23,57 @@ export async function GET(request: NextRequest) {
         const products = await prisma.product.findMany({
             where,
             include: {
-                seller: { select: { id: true, name: true } },
+                seller: { select: { id: true, name: true, storePublic: true } },
                 category: true,
                 variants: true,
             },
             orderBy: { createdAt: 'desc' },
         });
 
-        return NextResponse.json({ products });
+        // Sellers see full product data.
+        if (user?.role === 'SELLER') {
+            return NextResponse.json({ products });
+        }
+
+        // Buyers (or unauthenticated users) only see prices when allowed.
+        const viewerPhone = typeof user?.phone === 'string' && user.phone.trim().length > 0 ? user.phone.trim() : null;
+        const sellerIds = Array.from(new Set(products.map((p) => p.sellerId)));
+
+        const accessBySeller = new Map<string, 'CASH' | 'BORROWER'>();
+        if (user?.role === 'BUYER' && viewerPhone && sellerIds.length) {
+            const matches = await prisma.customer.findMany({
+                where: { phone: viewerPhone, sellerId: { in: sellerIds } },
+                select: { sellerId: true, type: true },
+            });
+            for (const m of matches) {
+                accessBySeller.set(m.sellerId, m.type === 'BORROWER' ? 'BORROWER' : 'CASH');
+            }
+        }
+
+        const sanitized = products.map((p) => {
+            const isPublic = Boolean(p.seller?.storePublic);
+            const accessType = accessBySeller.get(p.sellerId) || null;
+            const canSee = isPublic || Boolean(accessType);
+
+            let effectivePrice = 0;
+            if (canSee) {
+                if (isPublic) {
+                    effectivePrice = p.price;
+                } else {
+                    const add = accessType === 'BORROWER' ? (p.profitBorrow ?? 0) : (p.profitCash ?? 0);
+                    effectivePrice = p.price + add;
+                }
+            }
+
+            return {
+                ...p,
+                price: canSee ? effectivePrice : 0,
+                priceVisible: canSee,
+                priceMode: isPublic ? 'BASE' : (accessType || null),
+            };
+        });
+
+        return NextResponse.json({ products: sanitized });
     } catch (error) {
         console.error('Products GET error:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
