@@ -1,34 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import bcrypt from 'bcryptjs';
 import { signToken } from '@/lib/auth';
+import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
+import { Prisma } from '@prisma/client';
 
 export async function POST(request: NextRequest) {
     try {
-        const { email, password, name, role, phone, address } = await request.json();
+        const { name, role, phone, address, otp } = await request.json();
 
-        if (!email || !password || !name || !role) {
-            return NextResponse.json({ error: 'Email, password, name, and role are required' }, { status: 400 });
+        const normalizedPhone = normalizePhone(phone);
+        const code = typeof otp === 'string' ? otp.trim() : '';
+        if (!normalizedPhone || !code || !name || !role) {
+            return NextResponse.json({ error: 'Phone, OTP, name, and role are required' }, { status: 400 });
         }
 
         if (!['BUYER', 'SELLER'].includes(role)) {
             return NextResponse.json({ error: 'Role must be BUYER or SELLER' }, { status: 400 });
         }
 
-        const existing = await prisma.user.findUnique({ where: { email } });
-        if (existing) {
-            return NextResponse.json({ error: 'Email already registered' }, { status: 400 });
+        const otpResult = await consumePhoneOtp(normalizedPhone, code);
+        if (!otpResult.ok) {
+            return NextResponse.json({ error: otpResult.error }, { status: otpResult.status });
         }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+        const existing = await prisma.user.findUnique({ where: { phone: normalizedPhone } });
+        if (existing) {
+            return NextResponse.json({ error: 'Phone number already registered. Please login.' }, { status: 400 });
+        }
+
         const user = await prisma.user.create({
-            data: { email, password: hashedPassword, name, role, phone, address },
+            data: {
+                name: String(name).trim(),
+                role,
+                phone: normalizedPhone,
+                address: typeof address === 'string' && address.trim() ? address.trim() : null,
+                email: null,
+                password: null,
+            },
         });
 
-        const token = signToken({ userId: user.id, email: user.email, role: user.role, name: user.name });
+        const token = signToken({ userId: user.id, email: user.email, phone: user.phone, role: user.role, name: user.name });
 
         const response = NextResponse.json({
-            user: { id: user.id, email: user.email, name: user.name, role: user.role },
+            user: { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role },
             token,
         });
 
@@ -42,6 +56,17 @@ export async function POST(request: NextRequest) {
 
         return response;
     } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            const target = (error.meta as { target?: unknown } | undefined)?.target;
+            const targets = Array.isArray(target) ? target : [];
+            if (targets.includes('phone')) {
+                return NextResponse.json(
+                    { error: 'Phone number already registered. Please login.' },
+                    { status: 400 }
+                );
+            }
+        }
+
         console.error('Register error:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }

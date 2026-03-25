@@ -21,6 +21,72 @@ npx prisma db push
 npx prisma generate
 ```
 
+## Phone OTP Auth (Production SMS)
+
+This project uses **phone-number-only login/register**:
+
+- `POST /api/auth/otp/start` creates an OTP and sends it by SMS
+- `POST /api/auth/register` requires `phone + otp` to create an account
+- `POST /api/auth/login` requires `phone + otp` to log in
+
+### Development mode (no SMS provider)
+
+For local testing you can enable a dev shortcut that returns the OTP in the API response:
+
+1. Copy env:
+
+```bash
+cp .env.example .env.local
+```
+
+2. Set:
+
+```bash
+OTP_DEV_MODE=true
+```
+
+With this enabled, `POST /api/auth/otp/start` may return `{ otp: "123456" }` so you can test quickly.
+
+### Production mode (real SMS required)
+
+In production (`NODE_ENV=production`) the server will **never** return the OTP.
+You must configure an SMS provider for `POST /api/auth/otp/start` to succeed.
+
+#### Twilio (supported out of the box)
+
+The implementation uses Twilio's REST API (no SDK dependency).
+
+1. Create a Twilio account and get:
+	- `TWILIO_ACCOUNT_SID`
+	- `TWILIO_AUTH_TOKEN`
+	- a sending phone number (`TWILIO_FROM_NUMBER`) capable of sending SMS
+
+2. Set env vars in your production environment:
+
+```bash
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_FROM_NUMBER=+14155550123
+
+OTP_DEV_MODE=false
+OTP_SECRET=some-long-random-string
+JWT_SECRET=some-long-random-string
+```
+
+3. Ensure phone numbers are passed in **E.164** format (example: `+919876543210`).
+
+4. Deploy.
+
+If Twilio credentials are missing in production, `POST /api/auth/otp/start` returns `500` with an error indicating SMS is not configured.
+
+#### Using another SMS provider
+
+If you prefer another provider (AWS SNS, MessageBird, Vonage, etc.), replace the implementation in:
+
+- `src/lib/sms.ts`
+
+Keep the signature `sendSms({ to, body })` and the OTP route will continue to work.
+
 First, run the development server:
 
 ```bash

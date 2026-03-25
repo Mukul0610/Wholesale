@@ -1,11 +1,12 @@
 import jwt from 'jsonwebtoken';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'wholesale-marketplace-secret-key-2024';
 
 export interface JWTPayload {
     userId: string;
-    email: string;
+    email?: string | null;
+    phone?: string | null;
     role: string;
     name: string;
 }
@@ -25,6 +26,15 @@ export function verifyToken(token: string): JWTPayload | null {
 export async function getAuthUser(): Promise<JWTPayload | null> {
     const cookieStore = await cookies();
     const token = cookieStore.get('token')?.value;
-    if (!token) return null;
-    return verifyToken(token);
+
+    if (token) return verifyToken(token);
+
+    const headerStore = await headers();
+    const auth = headerStore.get('authorization') || headerStore.get('Authorization');
+    if (auth && auth.toLowerCase().startsWith('bearer ')) {
+        const bearer = auth.slice(7).trim();
+        if (bearer) return verifyToken(bearer);
+    }
+
+    return null;
 }

@@ -5,9 +5,34 @@ import { useRouter } from 'next/navigation';
 
 export default function RegisterPage() {
     const router = useRouter();
-    const [form, setForm] = useState({ name: '', email: '', password: '', role: 'BUYER', phone: '', address: '' });
+    const [form, setForm] = useState({ name: '', role: 'BUYER', phone: '', address: '', otp: '' });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [sendingOtp, setSendingOtp] = useState(false);
+    const [otpSent, setOtpSent] = useState(false);
+    const [devOtp, setDevOtp] = useState<string | null>(null);
+
+    const sendOtp = async () => {
+        setError('');
+        setDevOtp(null);
+        setSendingOtp(true);
+        try {
+            const res = await fetch('/api/auth/otp/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone: form.phone }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+            setOtpSent(true);
+            if (data.otp) setDevOtp(String(data.otp));
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Failed to send OTP';
+            setError(message);
+        } finally {
+            setSendingOtp(false);
+        }
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -44,6 +69,10 @@ export default function RegisterPage() {
 
                 {error && <div className="alert alert-error">{error}</div>}
 
+                {devOtp && (
+                    <div className="alert alert-success">Dev OTP: {devOtp}</div>
+                )}
+
                 <form onSubmit={handleSubmit}>
                     <div className="role-selector">
                         <div
@@ -71,21 +100,24 @@ export default function RegisterPage() {
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label">Email</label>
-                        <input type="email" className="form-input" placeholder="you@example.com"
-                            value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-                    </div>
-
-                    <div className="form-group">
-                        <label className="form-label">Password</label>
-                        <input type="password" className="form-input" placeholder="Min 6 characters"
-                            value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={6} />
-                    </div>
-
-                    <div className="form-group">
-                        <label className="form-label">Phone (optional)</label>
+                        <label className="form-label">Phone</label>
                         <input type="tel" className="form-input" placeholder="+91 9876543210"
-                            value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                            value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+                    </div>
+
+                    <div className="form-group">
+                        <label className="form-label">OTP</label>
+                        <input type="text" className="form-input" placeholder={otpSent ? 'Enter 6-digit OTP' : 'Send OTP first'}
+                            value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} disabled={!otpSent} />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
+                        <button type="button" className="btn btn-secondary w-full" onClick={sendOtp} disabled={sendingOtp || loading}>
+                            {sendingOtp ? 'Sending…' : (otpSent ? 'Resend OTP' : 'Send OTP')}
+                        </button>
+                        <button type="submit" className="btn btn-primary w-full" disabled={loading || !otpSent}>
+                            {loading ? 'Creating…' : 'Create Account'}
+                        </button>
                     </div>
 
                     <div className="form-group">
@@ -94,9 +126,6 @@ export default function RegisterPage() {
                             value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
                     </div>
 
-                    <button type="submit" className="btn btn-primary w-full btn-lg" disabled={loading}>
-                        {loading ? 'Creating Account...' : 'Create Account'}
-                    </button>
                 </form>
 
                 <p className="auth-link">

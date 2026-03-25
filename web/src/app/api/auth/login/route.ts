@@ -1,30 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import bcrypt from 'bcryptjs';
 import { signToken } from '@/lib/auth';
+import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
 
 export async function POST(request: NextRequest) {
     try {
-        const { email, password } = await request.json();
+        const { phone, otp } = await request.json();
 
-        if (!email || !password) {
-            return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
+        const normalizedPhone = normalizePhone(phone);
+        const code = typeof otp === 'string' ? otp.trim() : '';
+        if (!normalizedPhone || !code) {
+            return NextResponse.json({ error: 'Phone and OTP are required' }, { status: 400 });
         }
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const otpResult = await consumePhoneOtp(normalizedPhone, code);
+        if (!otpResult.ok) {
+            return NextResponse.json({ error: otpResult.error }, { status: otpResult.status });
+        }
+
+        const user = await prisma.user.findUnique({ where: { phone: normalizedPhone } });
         if (!user) {
-            return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+            return NextResponse.json({ error: 'Account not found. Please register first.' }, { status: 404 });
         }
 
-        const valid = await bcrypt.compare(password, user.password);
-        if (!valid) {
-            return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-        }
-
-        const token = signToken({ userId: user.id, email: user.email, role: user.role, name: user.name });
+        const token = signToken({ userId: user.id, email: user.email, phone: user.phone, role: user.role, name: user.name });
 
         const response = NextResponse.json({
-            user: { id: user.id, email: user.email, name: user.name, role: user.role },
+            user: { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role },
             token,
         });
 

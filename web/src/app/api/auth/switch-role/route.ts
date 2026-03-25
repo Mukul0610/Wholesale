@@ -8,10 +8,10 @@ export async function POST() {
     }
 
     const nextRole = user.role === 'SELLER' ? 'BUYER' : 'SELLER';
-    const token = signToken({ userId: user.userId, email: user.email, role: nextRole, name: user.name });
+    const token = signToken({ userId: user.userId, email: user.email, phone: user.phone, role: nextRole, name: user.name });
 
     const response = NextResponse.json({
-        user: { userId: user.userId, email: user.email, name: user.name, role: nextRole },
+        user: { userId: user.userId, email: user.email, phone: user.phone, name: user.name, role: nextRole },
         token,
     });
 
