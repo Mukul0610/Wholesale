@@ -21,6 +21,7 @@ describe('prisma', () => {
 
   it('throws when DATABASE_URL is not set', async () => {
     vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('DATABASE_URL', '');
 
     await expect(import('./prisma')).rejects.toThrow('DATABASE_URL is not set');
     expect(PrismaPgMock).not.toHaveBeenCalled();

@@ -1,0 +1,252 @@
+name: CI
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  COVERAGE_MIN: 80
+
+jobs:
+  web-quality:
+    name: Web quality checks
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: wholesale
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wholesale"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/wholesale?schema=public
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Run web quality gate
+        working-directory: web
+        run: npm run pr
+
+      - name: Check coverage and upload artifact
+        id: coverage
+        working-directory: web
+        run: |
+          set -e
+          LCOV=coverage/lcov.info
+          if [ -f "$LCOV" ]; then
+            echo "Found $LCOV, computing line coverage..."
+            PERCENT=$(awk '/^LF:/{lf+=substr($0,4)} /^LH:/{lh+=substr($0,4)} END{ if(lf==0) print "0"; else printf("%.2f", lh/lf*100)}' "$LCOV")
+            echo "Line coverage: ${PERCENT}%"
+            echo "line_coverage=${PERCENT}" >> "$GITHUB_OUTPUT"
+            MIN=${COVERAGE_MIN}
+            PINT=${PERCENT%.*}
+            if [ "$PINT" -lt "$MIN" ]; then
+              echo "Coverage ${PERCENT}% is below the required ${MIN}%"
+              exit 1
+            fi
+          else
+            echo "$LCOV not found — ensure tests produce coverage/lcov.info"
+            exit 1
+          fi
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: web/coverage
+
+      - name: Upload web coverage to Codecov
+        if: success() && env.CODECOV_TOKEN != ''
+        uses: codecov/codecov-action@v4
+        with:
+          files: web/coverage/lcov.info
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Comment web CI summary on PR
+        if: github.event_name == 'pull_request' && success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- ci-summary:web -->';
+            const body = `${marker}
+            ## CI Summary: web
+
+            - Lint: passed
+            - Typecheck: passed
+            - Build: passed
+            - Migrations: passed
+            - Unit tests: passed
+            - Line coverage: ${process.env.WEB_COVERAGE}% (minimum ${process.env.COVERAGE_MIN}%)
+            `;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+
+            const existing = comments.find((c) => c.user?.type === 'Bot' && c.body?.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+        env:
+          WEB_COVERAGE: ${{ steps.coverage.outputs.line_coverage }}
+
+  mobile-quality:
+    name: Mobile app quality checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - buyer-app
+          - seller-app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.app }}
+        run: npm ci
+
+      - name: Run quality gate
+        working-directory: ${{ matrix.app }}
+        run: npm run pr
+
+      - name: Check coverage and upload artifact
+        id: coverage
+        working-directory: ${{ matrix.app }}
+        run: |
+          set -e
+          LCOV=coverage/lcov.info
+          if [ -f "$LCOV" ]; then
+            echo "Found $LCOV, computing line coverage..."
+            PERCENT=$(awk '/^LF:/{lf+=substr($0,4)} /^LH:/{lh+=substr($0,4)} END{ if(lf==0) print "0"; else printf("%.2f", lh/lf*100)}' "$LCOV")
+            echo "Line coverage: ${PERCENT}%"
+            echo "line_coverage=${PERCENT}" >> "$GITHUB_OUTPUT"
+            MIN=${COVERAGE_MIN}
+            PINT=${PERCENT%.*}
+            if [ "$PINT" -lt "$MIN" ]; then
+              echo "Coverage ${PERCENT}% is below the required ${MIN}%"
+              exit 1
+            fi
+          else
+            echo "$LCOV not found — ensure tests produce coverage/lcov.info"
+            exit 1
+          fi
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-coverage
+          path: ${{ matrix.app }}/coverage
+
+      - name: Upload mobile coverage to Codecov
+        if: success() && env.CODECOV_TOKEN != ''
+        uses: codecov/codecov-action@v4
+        with:
+          files: ${{ matrix.app }}/coverage/lcov.info
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Comment mobile CI summary on PR
+        if: github.event_name == 'pull_request' && success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const app = process.env.APP_NAME;
+            const marker = `<!-- ci-summary:${app} -->`;
+            const body = `${marker}
+            ## CI Summary: ${app}
+
+            - Lint: passed
+            - Typecheck: passed
+            - Build: passed
+            - Unit tests: passed
+            - Line coverage: ${process.env.APP_COVERAGE}% (minimum ${process.env.COVERAGE_MIN}%)
+            `;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+
+            const existing = comments.find((c) => c.user?.type === 'Bot' && c.body?.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+        env:
+          APP_NAME: ${{ matrix.app }}
+          APP_COVERAGE: ${{ steps.coverage.outputs.line_coverage }}
+
