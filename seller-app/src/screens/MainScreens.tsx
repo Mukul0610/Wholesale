@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, RefreshControl, Alert, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
+import { SELLER_ROLE, STORAGE_KEYS } from '../constants';
 import { colors, commonStyles, statusColor } from '../theme';
 
 interface Product {
@@ -341,11 +342,11 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
 
     useEffect(() => {
-        AsyncStorage.getItem('user').then(u => { if (u) setUser(JSON.parse(u)); });
+        AsyncStorage.getItem(STORAGE_KEYS.user).then(u => { if (u) setUser(JSON.parse(u)); });
     }, []);
 
     const handleLogout = async () => {
-        await AsyncStorage.multiRemove(['token', 'user']);
+        await AsyncStorage.multiRemove([STORAGE_KEYS.token, STORAGE_KEYS.user]);
         navigation.replace('Login');
     };
 
@@ -362,7 +363,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                     <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || 'Seller'}</Text>
                     <Text style={commonStyles.subtitle}>{user?.email}</Text>
                     <View style={{ backgroundColor: 'rgba(108,92,231,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 }}>
-                        <Text style={{ color: colors.accentSecondary, fontWeight: '600', fontSize: 12 }}>SELLER</Text>
+                        <Text style={{ color: colors.accentSecondary, fontWeight: '600', fontSize: 12 }}>{SELLER_ROLE}</Text>
                     </View>
                 </View>
 

@@ -30,6 +30,17 @@ After every code change, run quality checks in each touched project before sendi
 - Never place real secrets, production credentials, API keys, tokens, private URLs, or personal data in `env.example`.
 - Use descriptive placeholder values (for example, `your_api_key_here`) and add brief inline comments only when a variable's purpose is not obvious.
 
+## Constants Organization Contract
+
+- Keep reusable constants in dedicated constants modules instead of defining them inline in feature files.
+- Use one constants entrypoint per app:
+	- `web/src/lib/constants.ts`
+	- `buyer-app/src/constants.ts`
+	- `seller-app/src/constants.ts`
+- Prefer named exports with clear, domain-specific names (for example, `OTP_TTL_MS`, `STORAGE_KEYS`, `API_BASE_URL`).
+- Import constants from these modules wherever needed and avoid repeating magic strings or values.
+- If a new constant is introduced during implementation, add it to the corresponding constants file in the same change.
+
 ## Responsiveness for Web and Mobile
 
 - Build UI features to be fully responsive on both mobile and desktop by default.

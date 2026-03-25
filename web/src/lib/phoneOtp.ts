@@ -1,12 +1,10 @@
 import crypto from 'crypto';
+import { OTP_MAX_ATTEMPTS, OTP_SECRET_FALLBACK, OTP_TTL_MS } from './constants';
 import { prisma } from '@/lib/prisma';
-
-const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
 
 function getOtpSecret(): string {
     // Used only to hash OTPs server-side.
-    return process.env.OTP_SECRET || process.env.JWT_SECRET || 'otp-secret-dev';
+    return process.env.OTP_SECRET || process.env.JWT_SECRET || OTP_SECRET_FALLBACK;
 }
 
 export function normalizePhone(input: unknown): string {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
+import { BUYER_ROLE, STORAGE_KEYS } from '../constants';
 import { colors, commonStyles } from '../theme';
 
 export function LoginScreen({ navigation }: { navigation: any }) {
@@ -10,7 +11,7 @@ export function LoginScreen({ navigation }: { navigation: any }) {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        AsyncStorage.getItem('token').then(token => {
+        AsyncStorage.getItem(STORAGE_KEYS.token).then(token => {
             if (token) navigation.replace('Main');
         });
     }, [navigation]);
@@ -20,12 +21,12 @@ export function LoginScreen({ navigation }: { navigation: any }) {
         setLoading(true);
         try {
             const data = await api.post('/api/auth/login', { email, password });
-            if (data.user.role !== 'BUYER') {
+            if (data.user.role !== BUYER_ROLE) {
                 Alert.alert('Error', 'This app is for buyers only. Please use the seller app.');
                 return;
             }
-            await AsyncStorage.setItem('token', data.token);
-            await AsyncStorage.setItem('user', JSON.stringify(data.user));
+            await AsyncStorage.setItem(STORAGE_KEYS.token, data.token);
+            await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
             navigation.replace('Main');
         } catch (err: any) {
             Alert.alert('Error', err.message);
@@ -70,9 +71,9 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
         if (!form.name || !form.email || !form.password) return Alert.alert('Error', 'Please fill required fields');
         setLoading(true);
         try {
-            const data = await api.post('/api/auth/register', { ...form, role: 'BUYER' });
-            await AsyncStorage.setItem('token', data.token);
-            await AsyncStorage.setItem('user', JSON.stringify(data.user));
+            const data = await api.post('/api/auth/register', { ...form, role: BUYER_ROLE });
+            await AsyncStorage.setItem(STORAGE_KEYS.token, data.token);
+            await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
             navigation.replace('Main');
         } catch (err: any) {
             Alert.alert('Error', err.message);

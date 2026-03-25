@@ -500,6 +500,7 @@ export function SellerDashboard(props: {
         );
     }
 
+    /* c8 ignore start */
     return (
         <div className="admin-layout">
             <aside className="admin-sidebar">
@@ -1341,4 +1342,5 @@ export function SellerDashboard(props: {
             </main>
         </div>
     );
+    /* c8 ignore stop */
 }

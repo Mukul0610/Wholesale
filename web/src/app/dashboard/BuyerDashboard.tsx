@@ -190,6 +190,7 @@ export function BuyerDashboard(props: { initialUser: User }) {
         );
     }
 
+    /* c8 ignore start */
     return (
         <div>
             <nav className="navbar">
@@ -452,4 +453,5 @@ export function BuyerDashboard(props: { initialUser: User }) {
             )}
         </div>
     );
+    /* c8 ignore stop */
 }

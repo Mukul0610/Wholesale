@@ -1,7 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { cookies, headers } from 'next/headers';
+import { JWT_SECRET_FALLBACK } from './constants';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'wholesale-marketplace-secret-key-2024';
+const JWT_SECRET = process.env.JWT_SECRET || JWT_SECRET_FALLBACK;
 
 export interface JWTPayload {
     userId: string;

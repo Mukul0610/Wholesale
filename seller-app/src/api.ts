@@ -1,9 +1,9 @@
-const API_BASE_URL = 'http://10.0.2.2:3000'; // Android emulator => localhost
+import { API_BASE_URL, STORAGE_KEYS } from './constants';
 
 export const api = {
     async request(path: string, options: RequestInit = {}) {
         const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
-        const token = await AsyncStorage.getItem('token');
+        const token = await AsyncStorage.getItem(STORAGE_KEYS.token);
 
         const res = await fetch(`${API_BASE_URL}${path}`, {
             ...options,

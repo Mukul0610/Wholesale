@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, RefreshControl, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
+import { BUYER_ROLE, STORAGE_KEYS } from '../constants';
 import { colors, commonStyles, statusColor } from '../theme';
 
 interface Product {
@@ -46,7 +47,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
     }, [search, selectedCat]);
 
     const loadCart = useCallback(async () => {
-        const saved = await AsyncStorage.getItem('cart');
+        const saved = await AsyncStorage.getItem(STORAGE_KEYS.cart);
         if (saved) setCart(JSON.parse(saved));
     }, []);
 
@@ -67,7 +68,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
             updated.push({ product, quantity: product.minOrder });
         }
         setCart(updated);
-        await AsyncStorage.setItem('cart', JSON.stringify(updated));
+        await AsyncStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(updated));
         Alert.alert('Added', `${product.name} added to cart`);
     };
 
@@ -169,7 +170,7 @@ export function CartScreen({ navigation }: { navigation: any }) {
 
     useEffect(() => {
         const load = async () => {
-            const saved = await AsyncStorage.getItem('cart');
+            const saved = await AsyncStorage.getItem(STORAGE_KEYS.cart);
             if (saved) setCart(JSON.parse(saved));
         };
         load();
@@ -179,7 +180,7 @@ export function CartScreen({ navigation }: { navigation: any }) {
 
     const updateCart = async (newCart: CartItem[]) => {
         setCart(newCart);
-        await AsyncStorage.setItem('cart', JSON.stringify(newCart));
+        await AsyncStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(newCart));
     };
 
     const updateQty = (productId: string, delta: number) => {
@@ -205,7 +206,7 @@ export function CartScreen({ navigation }: { navigation: any }) {
             await api.post('/api/orders', {
                 items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity })),
             });
-            await AsyncStorage.removeItem('cart');
+            await AsyncStorage.removeItem(STORAGE_KEYS.cart);
             setCart([]);
             Alert.alert('Success', 'Order placed successfully!');
             navigation.navigate('Orders');
@@ -358,11 +359,11 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
 
     useEffect(() => {
-        AsyncStorage.getItem('user').then(u => { if (u) setUser(JSON.parse(u)); });
+        AsyncStorage.getItem(STORAGE_KEYS.user).then(u => { if (u) setUser(JSON.parse(u)); });
     }, []);
 
     const handleLogout = async () => {
-        await AsyncStorage.multiRemove(['token', 'user', 'cart']);
+        await AsyncStorage.multiRemove([STORAGE_KEYS.token, STORAGE_KEYS.user, STORAGE_KEYS.cart]);
         navigation.replace('Login');
     };
 
@@ -379,7 +380,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                     <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || 'User'}</Text>
                     <Text style={commonStyles.subtitle}>{user?.email}</Text>
                     <View style={{ backgroundColor: 'rgba(0,184,148,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 }}>
-                        <Text style={{ color: colors.success, fontWeight: '600', fontSize: 12 }}>BUYER</Text>
+                        <Text style={{ color: colors.success, fontWeight: '600', fontSize: 12 }}>{BUYER_ROLE}</Text>
                     </View>
                 </View>
 
