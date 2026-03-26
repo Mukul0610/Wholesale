@@ -116,7 +116,7 @@ export function BrowseScreen({ navigation }: BrowseScreenProps): React.JSX.Eleme
                     marginBottom: 12,
                 }}
             >
-                <Text style={{ fontSize: 40 }}>{item.category?.icon || '📦'}</Text>
+                <Text style={{ fontSize: 40 }}>{item.category?.icon || BUYER_MAIN_UI.icons.products}</Text>
             </View>
             <Text
                 style={{
@@ -135,9 +135,15 @@ export function BrowseScreen({ navigation }: BrowseScreenProps): React.JSX.Eleme
             >
                 {item.name}
             </Text>
-            <Text style={{ color: colors.accentPrimary, fontWeight: '800', fontSize: 18 }}>
-                {formatCurrencyPerUnit(item.price, item.unit)}
-            </Text>
+            {item.priceVisible === false ? (
+                <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>
+                    {BUYER_MAIN_UI.browse.priceLocked}
+                </Text>
+            ) : (
+                <Text style={{ color: colors.accentPrimary, fontWeight: '800', fontSize: 18 }}>
+                    {formatCurrencyPerUnit(item.price, item.unit)}
+                </Text>
+            )}
             <View style={[commonStyles.spaceBetween, { marginTop: 8 }]}>
                 <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                     {formatUiString(BUYER_MAIN_UI.browse.minTemplate, { count: item.minOrder })}
@@ -150,12 +156,24 @@ export function BrowseScreen({ navigation }: BrowseScreenProps): React.JSX.Eleme
             </View>
             {item.stock > 0 && (
                 <TouchableOpacity
-                    style={[commonStyles.btnPrimary, { marginTop: 10, paddingVertical: 10 }]}
+                    style={[
+                        commonStyles.btnPrimary,
+                        { marginTop: 10, paddingVertical: 10 },
+                        item.priceVisible === false && { opacity: 0.55 },
+                    ]}
                     onPress={() => {
+                        if (item.priceVisible === false) {
+                            return;
+                        }
                         void addToCart(item);
                     }}
+                    disabled={item.priceVisible === false}
                 >
-                    <Text style={[commonStyles.btnText, { fontSize: 13 }]}>{BUYER_MAIN_UI.browse.addToCart}</Text>
+                    <Text style={[commonStyles.btnText, { fontSize: 13 }]}>
+                        {item.priceVisible === false
+                            ? BUYER_MAIN_UI.browse.requestAccess
+                            : BUYER_MAIN_UI.browse.addToCart}
+                    </Text>
                 </TouchableOpacity>
             )}
         </TouchableOpacity>
@@ -167,7 +185,7 @@ export function BrowseScreen({ navigation }: BrowseScreenProps): React.JSX.Eleme
                 <View style={commonStyles.spaceBetween}>
                     <Text style={[commonStyles.title, { fontSize: 22 }]}>{BUYER_MAIN_UI.browse.title}</Text>
                     <TouchableOpacity onPress={() => navigation.navigate('Cart')} style={commonStyles.row}>
-                        <Text style={{ fontSize: 22 }}>🛒</Text>
+                        <Text style={{ fontSize: 22 }}>{BUYER_MAIN_UI.icons.cart}</Text>
                         {cart.length > 0 && (
                             <View
                                 style={{
@@ -268,7 +286,7 @@ export function BrowseScreen({ navigation }: BrowseScreenProps): React.JSX.Eleme
                 }
                 ListEmptyComponent={
                     <View style={commonStyles.emptyState}>
-                        <Text style={commonStyles.emptyIcon}>📦</Text>
+                        <Text style={commonStyles.emptyIcon}>{BUYER_MAIN_UI.icons.products}</Text>
                         <Text style={commonStyles.emptyText}>{BUYER_MAIN_UI.browse.noProducts}</Text>
                     </View>
                 }

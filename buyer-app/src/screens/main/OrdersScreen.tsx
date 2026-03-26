@@ -52,7 +52,7 @@ export function OrdersScreen(): React.JSX.Element {
                 }
                 ListEmptyComponent={
                     <View style={commonStyles.emptyState}>
-                        <Text style={commonStyles.emptyIcon}>📋</Text>
+                        <Text style={commonStyles.emptyIcon}>{BUYER_MAIN_UI.icons.orders}</Text>
                         <Text style={commonStyles.emptyText}>{BUYER_MAIN_UI.orders.emptyTitle}</Text>
                     </View>
                 }

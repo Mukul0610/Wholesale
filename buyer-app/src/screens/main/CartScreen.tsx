@@ -58,9 +58,13 @@ export function CartScreen({ navigation }: CartScreenProps): React.JSX.Element {
         void updateCart(cart.filter((item) => item.product.id !== productId));
     };
 
-    const total = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const hasLockedPrice = cart.some((item) => item.product.priceVisible === false);
+    const total = hasLockedPrice ? 0 : cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
     const placeOrder = async (): Promise<void> => {
+        if (hasLockedPrice) {
+            return;
+        }
         try {
             await api.post<{ id: string }>(API_ENDPOINTS.resources.orders, {
                 items: cart.map((item) => ({
@@ -86,7 +90,7 @@ export function CartScreen({ navigation }: CartScreenProps): React.JSX.Element {
 
             {cart.length === 0 ? (
                 <View style={commonStyles.emptyState}>
-                    <Text style={commonStyles.emptyIcon}>🛒</Text>
+                    <Text style={commonStyles.emptyIcon}>{BUYER_MAIN_UI.icons.cart}</Text>
                     <Text style={commonStyles.emptyText}>{BUYER_MAIN_UI.cart.emptyTitle}</Text>
                     <TouchableOpacity
                         style={[commonStyles.btnPrimary, { marginTop: 16 }]}
@@ -109,7 +113,9 @@ export function CartScreen({ navigation }: CartScreenProps): React.JSX.Element {
                                     justifyContent: 'center',
                                 }}
                             >
-                                <Text style={{ fontSize: 28 }}>{item.product.category?.icon || '📦'}</Text>
+                                <Text style={{ fontSize: 28 }}>
+                                    {item.product.category?.icon || BUYER_MAIN_UI.icons.products}
+                                </Text>
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text
@@ -119,7 +125,9 @@ export function CartScreen({ navigation }: CartScreenProps): React.JSX.Element {
                                     {item.product.name}
                                 </Text>
                                 <Text style={{ color: colors.accentSecondary, fontWeight: '600' }}>
-                                    {formatCurrencyPerUnit(item.product.price, item.product.unit)}
+                                    {item.product.priceVisible === false
+                                        ? BUYER_MAIN_UI.cart.lockedPriceLabel
+                                        : formatCurrencyPerUnit(item.product.price, item.product.unit)}
                                 </Text>
                                 <View style={[commonStyles.row, { gap: 12, marginTop: 8 }]}>
                                     <TouchableOpacity
@@ -163,7 +171,9 @@ export function CartScreen({ navigation }: CartScreenProps): React.JSX.Element {
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
                                 <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 16 }}>
-                                    {formatCurrency(item.product.price * item.quantity)}
+                                    {item.product.priceVisible === false
+                                        ? BUYER_MAIN_UI.cart.lockedTotalPlaceholder
+                                        : formatCurrency(item.product.price * item.quantity)}
                                 </Text>
                                 <TouchableOpacity onPress={() => remove(item.product.id)} style={{ marginTop: 8 }}>
                                     <Text style={{ color: colors.danger }}>{BUYER_MAIN_UI.cart.removeIcon}</Text>
@@ -178,17 +188,25 @@ export function CartScreen({ navigation }: CartScreenProps): React.JSX.Element {
                                 {BUYER_MAIN_UI.cart.totalLabel}
                             </Text>
                             <Text style={{ color: colors.accentSecondary, fontSize: 22, fontWeight: '800' }}>
-                                {formatCurrency(total)}
+                                {hasLockedPrice
+                                    ? BUYER_MAIN_UI.cart.lockedTotalPlaceholder
+                                    : formatCurrency(total)}
                             </Text>
                         </View>
                         <TouchableOpacity
-                            style={[commonStyles.btnPrimary, { marginTop: 16 }]}
+                            style={[commonStyles.btnPrimary, { marginTop: 16 }, hasLockedPrice && { opacity: 0.55 }]}
                             onPress={() => {
                                 void placeOrder();
                             }}
+                            disabled={hasLockedPrice}
                         >
                             <Text style={commonStyles.btnText}>{BUYER_MAIN_UI.cart.placeOrder}</Text>
                         </TouchableOpacity>
+                        {hasLockedPrice && (
+                            <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 10 }}>
+                                {BUYER_MAIN_UI.cart.lockedItemsCheckoutMessage}
+                            </Text>
+                        )}
                     </View>
                 </ScrollView>
             )}

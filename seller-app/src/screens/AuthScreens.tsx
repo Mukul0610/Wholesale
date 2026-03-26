@@ -49,18 +49,23 @@ export function LoginScreen({ navigation }: AuthScreenProps): React.JSX.Element 
 
     const handleLogin = async (): Promise<void> => {
         if (!email.trim() || !password) {
-            return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
+            return;
         }
 
         const parsed = INPUT_SCHEMAS.auth.loginForm.safeParse({ email, password });
         if (!parsed.success) {
-            const firstError = parsed.error.issues[0]?.path[0];
-            const message = firstError === 'email'
-                ? UI_STRINGS.auth.login.invalidEmailError
-                : firstError === 'password'
-                    ? UI_STRINGS.auth.login.invalidPasswordError
-                    : UI_STRINGS.auth.login.emptyFieldsError;
-            return Alert.alert(UI_STRINGS.common.alertErrorTitle, message);
+            if (!email.includes('@')) {
+                Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.invalidEmailError);
+                return;
+            }
+            if (password.length < 6) {
+                Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.invalidPasswordError);
+                return;
+            }
+
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
+            return;
         }
 
         setLoading(true);
@@ -112,7 +117,9 @@ export function LoginScreen({ navigation }: AuthScreenProps): React.JSX.Element 
 
                 <TouchableOpacity
                     style={[commonStyles.btnPrimary, { marginTop: 8 }]}
-                    onPress={handleLogin}
+                    onPress={() => {
+                        void handleLogin();
+                    }}
                     disabled={loading}
                 >
                     <Text style={commonStyles.btnText}>
@@ -146,24 +153,31 @@ export function RegisterScreen({ navigation }: AuthScreenProps): React.JSX.Eleme
     });
     const [loading, setLoading] = useState(false);
 
-    const updateField = <T extends keyof RegisterForm>(key: T, value: RegisterForm[T]): void => {
-        setForm((prev) => ({ ...prev, [key]: value }));
-    };
-
     const handleRegister = async (): Promise<void> => {
         if (!form.name.trim() || !form.email.trim() || !form.password) {
-            return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
+            return;
         }
 
-        const parsed = INPUT_SCHEMAS.auth.registerForm.safeParse(form);
+        const parsed = INPUT_SCHEMAS.auth.registerForm.safeParse({
+            name: form.name,
+            email: form.email,
+            password: form.password,
+            phone: form.phone,
+            address: form.address,
+        });
+
         if (!parsed.success) {
-            const firstError = parsed.error.issues[0]?.path[0];
-            const message = firstError === 'email'
-                ? UI_STRINGS.auth.register.invalidEmailError
-                : firstError === 'password'
-                    ? UI_STRINGS.auth.register.invalidPasswordError
-                    : UI_STRINGS.auth.register.requiredFieldsError;
-            return Alert.alert(UI_STRINGS.common.alertErrorTitle, message);
+            if (!form.email.includes('@')) {
+                Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.invalidEmailError);
+                return;
+            }
+            if (form.password.length < 6) {
+                Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.invalidPasswordError);
+                return;
+            }
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
+            return;
         }
 
         setLoading(true);
@@ -193,14 +207,14 @@ export function RegisterScreen({ navigation }: AuthScreenProps): React.JSX.Eleme
                     placeholder={UI_STRINGS.auth.register.namePlaceholder}
                     placeholderTextColor={colors.textMuted}
                     value={form.name}
-                    onChangeText={(value) => updateField('name', value)}
+                    onChangeText={(value) => setForm({ ...form, name: value })}
                 />
                 <TextInput
                     style={commonStyles.input}
                     placeholder={UI_STRINGS.auth.register.emailPlaceholder}
                     placeholderTextColor={colors.textMuted}
                     value={form.email}
-                    onChangeText={(value) => updateField('email', value)}
+                    onChangeText={(value) => setForm({ ...form, email: value })}
                     keyboardType="email-address"
                     autoCapitalize="none"
                 />
@@ -209,7 +223,7 @@ export function RegisterScreen({ navigation }: AuthScreenProps): React.JSX.Eleme
                     placeholder={UI_STRINGS.auth.register.passwordPlaceholder}
                     placeholderTextColor={colors.textMuted}
                     value={form.password}
-                    onChangeText={(value) => updateField('password', value)}
+                    onChangeText={(value) => setForm({ ...form, password: value })}
                     secureTextEntry
                 />
                 <TextInput
@@ -217,7 +231,7 @@ export function RegisterScreen({ navigation }: AuthScreenProps): React.JSX.Eleme
                     placeholder={UI_STRINGS.auth.register.phonePlaceholder}
                     placeholderTextColor={colors.textMuted}
                     value={form.phone}
-                    onChangeText={(value) => updateField('phone', value)}
+                    onChangeText={(value) => setForm({ ...form, phone: value })}
                     keyboardType="phone-pad"
                 />
                 <TextInput
@@ -225,12 +239,14 @@ export function RegisterScreen({ navigation }: AuthScreenProps): React.JSX.Eleme
                     placeholder={UI_STRINGS.auth.register.addressPlaceholder}
                     placeholderTextColor={colors.textMuted}
                     value={form.address}
-                    onChangeText={(value) => updateField('address', value)}
+                    onChangeText={(value) => setForm({ ...form, address: value })}
                 />
 
                 <TouchableOpacity
                     style={[commonStyles.btnPrimary, { marginTop: 8 }]}
-                    onPress={handleRegister}
+                    onPress={() => {
+                        void handleRegister();
+                    }}
                     disabled={loading}
                 >
                     <Text style={commonStyles.btnText}>
