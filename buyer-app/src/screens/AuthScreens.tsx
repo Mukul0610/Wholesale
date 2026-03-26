@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
-import { API_ENDPOINTS, ROLES, STORAGE_KEYS, UI_STRINGS } from '../constants';
+import { API_ENDPOINTS, INPUT_SCHEMAS, ROLES, STORAGE_KEYS, UI_STRINGS } from '../constants';
 import { colors, commonStyles } from '../theme';
 
 export function LoginScreen({ navigation }: { navigation: any }) {
@@ -17,10 +17,24 @@ export function LoginScreen({ navigation }: { navigation: any }) {
     }, [navigation]);
 
     const handleLogin = async () => {
-        if (!email || !password) return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
+        if (!email.trim() || !password) {
+            return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
+        }
+
+        const parsed = INPUT_SCHEMAS.auth.loginForm.safeParse({ email, password });
+        if (!parsed.success) {
+            const firstError = parsed.error.issues[0]?.path[0];
+            const message = firstError === 'email'
+                ? UI_STRINGS.auth.login.invalidEmailError
+                : firstError === 'password'
+                    ? UI_STRINGS.auth.login.invalidPasswordError
+                    : UI_STRINGS.auth.login.emptyFieldsError;
+            return Alert.alert(UI_STRINGS.common.alertErrorTitle, message);
+        }
+
         setLoading(true);
         try {
-            const data = await api.post(API_ENDPOINTS.auth.login, { email, password });
+            const data = await api.post(API_ENDPOINTS.auth.login, parsed.data);
             if (data.user.role !== ROLES.BUYER) {
                 Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.wrongRoleError);
                 return;
@@ -68,10 +82,24 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
     const [loading, setLoading] = useState(false);
 
     const handleRegister = async () => {
-        if (!form.name || !form.email || !form.password) return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
+        if (!form.name.trim() || !form.email.trim() || !form.password) {
+            return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
+        }
+
+        const parsed = INPUT_SCHEMAS.auth.registerForm.safeParse(form);
+        if (!parsed.success) {
+            const firstError = parsed.error.issues[0]?.path[0];
+            const message = firstError === 'email'
+                ? UI_STRINGS.auth.register.invalidEmailError
+                : firstError === 'password'
+                    ? UI_STRINGS.auth.register.invalidPasswordError
+                    : UI_STRINGS.auth.register.requiredFieldsError;
+            return Alert.alert(UI_STRINGS.common.alertErrorTitle, message);
+        }
+
         setLoading(true);
         try {
-            const data = await api.post(API_ENDPOINTS.auth.register, { ...form, role: ROLES.BUYER });
+            const data = await api.post(API_ENDPOINTS.auth.register, { ...parsed.data, role: ROLES.BUYER });
             await AsyncStorage.setItem(STORAGE_KEYS.token, data.token);
             await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
             navigation.replace('Main');

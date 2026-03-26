@@ -58,6 +58,21 @@ After every code change, run quality checks in each touched project before sendi
 - Import enums/interfaces from the app types entrypoint in components, screens, route handlers, and tests.
 - If a new enum or interface is needed during implementation, add it to the corresponding types entrypoint in the same change.
 
+## Zod Input Validation Contract
+
+- Follow `.github/instructions/zod-input-validation.instructions.md` whenever any change touches user or system inputs.
+- Treat all external input as untrusted data that must be validated before business logic runs.
+- Required validation surfaces include frontend forms, API route/controller request bodies, query parameters, route parameters, headers, auth claims, and multipart metadata.
+- Use Zod for runtime input validation and use schema-derived types (`z.infer`) where practical to keep runtime and compile-time contracts aligned.
+- Do not define Zod schemas inline in feature files.
+- Keep Zod schemas in app constants entrypoints (or constants submodules re-exported from those entrypoints):
+	- `web/src/lib/constants.ts`
+	- `buyer-app/src/constants.ts`
+	- `seller-app/src/constants.ts`
+- If an input contract changes, update the corresponding centralized Zod schema in the same change.
+- For API validation failures, return consistent 4xx responses with safe, structured error payloads.
+- For UI validation feedback, use constant-backed user-facing strings and keep i18n rules enforced.
+
 ## Responsiveness for Web and Mobile
 
 - Build UI features to be fully responsive on both mobile and desktop by default.

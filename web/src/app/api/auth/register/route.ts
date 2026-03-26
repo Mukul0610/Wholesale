@@ -4,22 +4,28 @@ import { signToken } from '@/lib/auth';
 import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
 import { Prisma } from '@prisma/client';
 import { createAppLogger } from '@/lib/logger';
-import { ROLES, STORAGE_KEYS } from '@/lib/constants';
+import { INPUT_SCHEMAS, ROLES, STORAGE_KEYS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.register');
 
 export async function POST(request: NextRequest) {
     try {
-        const { name, role, phone, address, otp } = await request.json();
+        const rawBody = await request.json();
+        if (rawBody?.role && ![ROLES.BUYER, ROLES.SELLER].includes(rawBody.role)) {
+            return NextResponse.json({ error: 'Role must be BUYER or SELLER' }, { status: 400 });
+        }
 
-        const normalizedPhone = normalizePhone(phone);
-        const code = typeof otp === 'string' ? otp.trim() : '';
-        if (!normalizedPhone || !code || !name || !role) {
+        const bodyResult = INPUT_SCHEMAS.auth.registerBody.safeParse(rawBody);
+        if (!bodyResult.success) {
             return NextResponse.json({ error: 'Phone, OTP, name, and role are required' }, { status: 400 });
         }
 
-        if (![ROLES.BUYER, ROLES.SELLER].includes(role)) {
-            return NextResponse.json({ error: 'Role must be BUYER or SELLER' }, { status: 400 });
+        const { name, role, phone, address, otp } = bodyResult.data;
+
+        const normalizedPhone = normalizePhone(phone);
+        const code = otp;
+        if (!normalizedPhone || !code || !name || !role) {
+            return NextResponse.json({ error: 'Phone, OTP, name, and role are required' }, { status: 400 });
         }
 
         const otpResult = await consumePhoneOtp(normalizedPhone, code);

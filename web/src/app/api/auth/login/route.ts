@@ -3,16 +3,21 @@ import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/auth';
 import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
 import { createAppLogger } from '@/lib/logger';
-import { ROLES, STORAGE_KEYS } from '@/lib/constants';
+import { INPUT_SCHEMAS, ROLES, STORAGE_KEYS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.login');
 
 export async function POST(request: NextRequest) {
     try {
-        const { phone, otp } = await request.json();
+        const bodyResult = INPUT_SCHEMAS.auth.loginBody.safeParse(await request.json());
+        if (!bodyResult.success) {
+            return NextResponse.json({ error: 'Phone and OTP are required' }, { status: 400 });
+        }
+
+        const { phone, otp } = bodyResult.data;
 
         const normalizedPhone = normalizePhone(phone);
-        const code = typeof otp === 'string' ? otp.trim() : '';
+        const code = otp;
         if (!normalizedPhone || !code) {
             return NextResponse.json({ error: 'Phone and OTP are required' }, { status: 400 });
         }

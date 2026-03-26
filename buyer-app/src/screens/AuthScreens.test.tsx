@@ -104,11 +104,33 @@ describe('buyer AuthScreens', () => {
 
     const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
     fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 'b@example.com' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: 'wrong' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: 'wrong12' } });
     fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
 
     await waitFor(() => {
       expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, 'Bad credentials');
+    });
+  });
+
+  it('shows invalid email alert for malformed login email', async () => {
+    const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 'invalid-email' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: 'pass1234' } });
+    fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.invalidEmailError);
+    });
+  });
+
+  it('shows invalid password alert for short login password', async () => {
+    const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 'buyer@example.com' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: '12345' } });
+    fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.invalidPasswordError);
     });
   });
 
@@ -166,6 +188,30 @@ describe('buyer AuthScreens', () => {
 
     await waitFor(() => {
       expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, 'Email exists');
+    });
+  });
+
+  it('shows invalid password alert on register for short password', async () => {
+    const { getByPlaceholderText, getAllByText } = render(<RegisterScreen navigation={navigation} />);
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), { target: { value: 'Buyer One' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), { target: { value: 'buyer1@example.com' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), { target: { value: '12345' } });
+    fireEvent.click(getAllByText(UI_STRINGS.auth.register.submit)[1]);
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.invalidPasswordError);
+    });
+  });
+
+  it('shows invalid email alert on register for malformed email', async () => {
+    const { getByPlaceholderText, getAllByText } = render(<RegisterScreen navigation={navigation} />);
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), { target: { value: 'Buyer One' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), { target: { value: 'invalid-email' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), { target: { value: 'pass1234' } });
+    fireEvent.click(getAllByText(UI_STRINGS.auth.register.submit)[1]);
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.invalidEmailError);
     });
   });
 

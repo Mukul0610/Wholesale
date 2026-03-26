@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const API_BASE_URL = 'http://10.0.2.2:3000';
 
 export const API_ENDPOINTS = {
@@ -42,6 +44,8 @@ export const UI_STRINGS = {
             registerPrompt: "Don't have an account?",
             registerAction: 'Register',
             emptyFieldsError: 'Please fill all fields',
+            invalidEmailError: 'Please enter a valid email address',
+            invalidPasswordError: 'Password must be at least 6 characters',
             wrongRoleError: 'This app is for buyers only. Please use the seller app.',
         },
         register: {
@@ -57,6 +61,8 @@ export const UI_STRINGS = {
             loginPrompt: 'Already have an account?',
             loginAction: 'Sign In',
             requiredFieldsError: 'Please fill required fields',
+            invalidEmailError: 'Please enter a valid email address',
+            invalidPasswordError: 'Password must be at least 6 characters',
         },
     },
     main: {
@@ -106,3 +112,29 @@ export function formatUiString(template: string, values: Record<string, string |
 
 export const DEFAULT_LOG_LEVEL = 'info';
 export const MAX_PERSISTED_LOG_ENTRIES = 1000;
+
+const optionalTrimmedString = z.preprocess(
+    (value) => {
+        if (value === null || value === undefined) return undefined;
+        if (typeof value !== 'string') return value;
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : undefined;
+    },
+    z.string().trim().optional(),
+);
+
+export const INPUT_SCHEMAS = {
+    auth: {
+        loginForm: z.object({
+            email: z.string().trim().email(),
+            password: z.string().min(6),
+        }),
+        registerForm: z.object({
+            name: z.string().trim().min(1),
+            email: z.string().trim().email(),
+            password: z.string().min(6),
+            phone: optionalTrimmedString,
+            address: optionalTrimmedString,
+        }),
+    },
+} as const;

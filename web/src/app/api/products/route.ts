@@ -6,6 +6,25 @@ import { CUSTOMER_TYPES, PRICE_MODES, ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.products');
 
+function parseOptionalFloat(value: unknown): number | undefined {
+    if (value === null || value === undefined || value === '') return undefined;
+    const n = typeof value === 'number' ? value : parseFloat(String(value));
+    return Number.isFinite(n) ? n : undefined;
+}
+
+function parseOptionalInt(value: unknown): number | undefined {
+    if (value === null || value === undefined || value === '') return undefined;
+    const n = typeof value === 'number' ? value : parseInt(String(value), 10);
+    return Number.isFinite(n) ? n : undefined;
+}
+
+function asStringArray(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter((v) => typeof v === 'string' && v.trim().length > 0)
+        .map((v) => String(v).trim());
+}
+
 export async function GET(request: NextRequest) {
     try {
         const user = await getAuthUser();
@@ -84,23 +103,6 @@ export async function GET(request: NextRequest) {
     }
 }
 
-function parseOptionalFloat(value: unknown): number | undefined {
-    if (value === null || value === undefined || value === '') return undefined;
-    const n = typeof value === 'number' ? value : parseFloat(String(value));
-    return Number.isFinite(n) ? n : undefined;
-}
-
-function parseOptionalInt(value: unknown): number | undefined {
-    if (value === null || value === undefined || value === '') return undefined;
-    const n = typeof value === 'number' ? value : parseInt(String(value));
-    return Number.isFinite(n) ? n : undefined;
-}
-
-function asStringArray(value: unknown): string[] {
-    if (!Array.isArray(value)) return [];
-    return value.filter((v) => typeof v === 'string' && v.trim().length > 0);
-}
-
 export async function POST(request: NextRequest) {
     try {
         const user = await getAuthUser();
@@ -151,7 +153,7 @@ export async function POST(request: NextRequest) {
         }
 
         const imageList = asStringArray(images);
-        const primaryImage = typeof image === 'string' && image.trim() ? image : (imageList[0] || null);
+        const primaryImage = typeof image === 'string' && image.trim() ? image.trim() : (imageList[0] || null);
 
         const variantList: Array<{ name: string; stock?: number; image?: string | null; sizes?: string[] }> = Array.isArray(variants)
             ? variants
@@ -159,7 +161,7 @@ export async function POST(request: NextRequest) {
                 .map((v) => ({
                     name: String((v as { name?: unknown }).name || '').trim(),
                     stock: parseOptionalInt((v as { stock?: unknown }).stock) ?? 0,
-                    image: typeof (v as { image?: unknown }).image === 'string' ? String((v as { image?: unknown }).image) : null,
+                    image: typeof (v as { image?: unknown }).image === 'string' ? String((v as { image?: unknown }).image).trim() : null,
                     sizes: asStringArray((v as { sizes?: unknown }).sizes),
                 }))
                 .filter((v) => v.name.length > 0)

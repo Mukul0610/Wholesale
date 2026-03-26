@@ -27,6 +27,14 @@ describe('api/auth/otp/start POST', () => {
     expect(res.status).toBe(400);
   });
 
+  it('returns 400 when normalized phone is invalid', async () => {
+    normalizePhone.mockReturnValue('');
+    const { POST } = await import('./route');
+
+    const res = await POST({ json: vi.fn().mockResolvedValue({ phone: 'abc' }) } as never);
+    expect(res.status).toBe(400);
+  });
+
   it('returns dev OTP in non-production when allowed', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     isDevOtpReturnAllowed.mockReturnValue(true);

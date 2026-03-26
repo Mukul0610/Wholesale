@@ -2,13 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createPhoneOtp, isDevOtpReturnAllowed, normalizePhone } from '@/lib/phoneOtp';
 import { sendSms, smsProviderStatus } from '@/lib/sms';
 import { createAppLogger } from '@/lib/logger';
+import { INPUT_SCHEMAS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.otp.start');
 
 export async function POST(request: NextRequest) {
     try {
-        const body = await request.json();
-        const phone = normalizePhone(body?.phone);
+        const bodyResult = INPUT_SCHEMAS.auth.otpStartBody.safeParse(await request.json());
+        if (!bodyResult.success) {
+            return NextResponse.json({ error: 'Phone number is required' }, { status: 400 });
+        }
+
+        const phone = normalizePhone(bodyResult.data.phone);
 
         if (!phone) {
             return NextResponse.json({ error: 'Phone number is required' }, { status: 400 });

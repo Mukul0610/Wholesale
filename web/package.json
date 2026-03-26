@@ -31,7 +31,8 @@
     "pg": "^8.20.0",
     "prisma": "^7.5.0",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "zod": "^4.1.11"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.2",

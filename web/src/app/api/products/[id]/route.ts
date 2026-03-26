@@ -15,13 +15,15 @@ function parseOptionalFloat(value: unknown): number | undefined {
 
 function parseOptionalInt(value: unknown): number | undefined {
     if (value === null || value === undefined || value === '') return undefined;
-    const n = typeof value === 'number' ? value : parseInt(String(value));
+    const n = typeof value === 'number' ? value : parseInt(String(value), 10);
     return Number.isFinite(n) ? n : undefined;
 }
 
 function asStringArray(value: unknown): string[] {
     if (!Array.isArray(value)) return [];
-    return value.filter((v) => typeof v === 'string' && v.trim().length > 0);
+    return value
+        .filter((v) => typeof v === 'string' && v.trim().length > 0)
+        .map((v) => String(v).trim());
 }
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -97,15 +99,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         const data = await request.json();
 
         const images = asStringArray(data.images);
-        const primaryImage = typeof data.image === 'string' && data.image.trim() ? data.image : (images[0] || null);
+        const primaryImage = typeof data.image === 'string' && data.image.trim() ? data.image.trim() : (images[0] || null);
 
         const variantList: Array<{ name: string; stock?: number; image?: string | null; sizes?: string[] }> = Array.isArray(data.variants)
-            ? (data.variants as unknown[])
+            ? data.variants
                 .filter((v: unknown) => v && typeof v === 'object')
                 .map((v: unknown) => ({
                     name: String((v as { name?: unknown }).name || '').trim(),
                     stock: parseOptionalInt((v as { stock?: unknown }).stock) ?? 0,
-                    image: typeof (v as { image?: unknown }).image === 'string' ? String((v as { image?: unknown }).image) : null,
+                    image: typeof (v as { image?: unknown }).image === 'string' ? String((v as { image?: unknown }).image).trim() : null,
                     sizes: asStringArray((v as { sizes?: unknown }).sizes),
                 }))
                 .filter((variant: { name: string }) => variant.name.length > 0)

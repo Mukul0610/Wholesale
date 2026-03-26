@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const JWT_SECRET_FALLBACK = 'wholesale-marketplace-secret-key-2024';
 export const OTP_SECRET_FALLBACK = 'otp-secret-dev';
 export const OTP_TTL_MS = 10 * 60 * 1000;
@@ -81,6 +83,25 @@ export const LOG_LEVELS = {
 export const DEFAULT_LOG_LEVEL = 'info';
 export const DEFAULT_LOG_RETENTION_DAYS = 14;
 export const DEFAULT_LOG_PURGE_INTERVAL_MS = 60 * 60 * 1000;
+
+export const INPUT_SCHEMAS = {
+	auth: {
+		loginBody: z.object({
+			phone: z.string().trim().min(1),
+			otp: z.string().trim().min(1),
+		}),
+		registerBody: z.object({
+			name: z.string().trim().min(1),
+			role: z.enum([ROLES.BUYER, ROLES.SELLER]),
+			phone: z.string().trim().min(1),
+			otp: z.string().trim().min(1),
+			address: z.string().trim().optional(),
+		}),
+		otpStartBody: z.object({
+			phone: z.string().trim().min(1),
+		}),
+	},
+} as const;
 
 export const UI_STRINGS = {
 	auth: {

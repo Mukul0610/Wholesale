@@ -39,6 +39,14 @@ describe('api/auth/login POST', () => {
     expect(res.status).toBe(400);
   });
 
+  it('returns 400 when normalized phone is invalid', async () => {
+    normalizePhone.mockReturnValue('');
+    const { POST } = await import('./route');
+
+    const res = await POST({ json: vi.fn().mockResolvedValue({ phone: 'abc', otp: '123456' }) } as never);
+    expect(res.status).toBe(400);
+  });
+
   it('returns 404 for unknown account', async () => {
     consumePhoneOtp.mockResolvedValue({ ok: true });
     findUnique.mockResolvedValue(null);
