@@ -285,4 +285,5 @@ describe('BuyerDashboard', () => {
     await findByText(formatUiString(BUYER_DASHBOARD_UI.orders.itemsCountTemplate, { count: 1 }));
     await findByText('CONFIRMED');
   });
+
 });

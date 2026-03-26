@@ -94,38 +94,39 @@ export async function deleteFromR2(urlOrKey: string): Promise<void> {
     await R2.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
 }
 
-export async function getObjectFromR2(key: string): Promise<{ body: ReadableStream<Uint8Array>; contentType: string | null; etag: string | null } | null> {
+type R2ObjectPayload = {
+    body: ReadableStream<Uint8Array>;
+    contentType: string | null;
+    etag: string | null;
+};
+
+async function toReadableBody(body: unknown): Promise<ReadableStream<Uint8Array> | null> {
+    if (body instanceof Readable) {
+        return Readable.toWeb(body) as ReadableStream<Uint8Array>;
+    }
+
+    const maybeAny = body as { transformToWebStream?: () => ReadableStream<Uint8Array> };
+    if (typeof maybeAny.transformToWebStream === 'function') {
+        return maybeAny.transformToWebStream();
+    }
+
+    const bytes = await new Response(body as BodyInit).arrayBuffer();
+    return new Response(bytes).body as ReadableStream<Uint8Array>;
+}
+
+export async function getObjectFromR2(key: string): Promise<R2ObjectPayload | null> {
     const R2 = getR2Client();
     const BUCKET = getBucket();
 
     try {
         const out = await R2.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
-        const body = out.Body;
+        if (!out.Body) return null;
+
+        const body = await toReadableBody(out.Body);
         if (!body) return null;
 
-        // In Node.js, Body is usually a stream.Readable.
-        if (body instanceof Readable) {
-            return {
-                body: Readable.toWeb(body) as ReadableStream<Uint8Array>,
-                contentType: out.ContentType ?? null,
-                etag: out.ETag ?? null,
-            };
-        }
-
-        // Some runtimes expose a WebStream helper.
-        const maybeAny = body as unknown as { transformToWebStream?: () => ReadableStream<Uint8Array> };
-        if (typeof maybeAny.transformToWebStream === 'function') {
-            return {
-                body: maybeAny.transformToWebStream(),
-                contentType: out.ContentType ?? null,
-                etag: out.ETag ?? null,
-            };
-        }
-
-        // Fallback: buffer into memory.
-        const bytes = await new Response(body as BodyInit).arrayBuffer();
         return {
-            body: new Response(bytes).body as ReadableStream<Uint8Array>,
+            body,
             contentType: out.ContentType ?? null,
             etag: out.ETag ?? null,
         };

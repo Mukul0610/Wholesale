@@ -7,7 +7,7 @@ const randomUUID = vi.fn();
 vi.mock('@/lib/auth', () => ({ getAuthUser }));
 vi.mock('@/lib/r2', () => ({ uploadToR2 }));
 vi.mock('crypto', async () => {
-  const actual = await vi.importActual<typeof import('crypto')>('crypto');
+  const actual = await vi.importActual('crypto');
   return { ...actual, randomUUID };
 });
 

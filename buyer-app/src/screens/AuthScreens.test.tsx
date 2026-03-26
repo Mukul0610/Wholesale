@@ -5,14 +5,17 @@ import { LoginScreen, RegisterScreen } from './AuthScreens';
 import { api } from '../api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { API_ENDPOINTS, ROLES, STORAGE_KEYS, UI_STRINGS } from '../constants';
+import { API_ENDPOINTS, INPUT_SCHEMAS, ROLES, STORAGE_KEYS, UI_STRINGS } from '../constants';
 
 vi.mock('react-native', async () => {
-  const actual = await vi.importActual<any>('react-native-web');
+  const actual = await vi.importActual('react-native-web');
+  const actualTyped = actual as Record<string, unknown> & {
+    Platform: Record<string, unknown>;
+  };
   return {
-    ...actual,
+    ...actualTyped,
     Alert: { alert: vi.fn() },
-    Platform: { ...actual.Platform, OS: 'web' },
+    Platform: { ...actualTyped.Platform, OS: 'web' },
   };
 });
 
@@ -38,11 +41,11 @@ describe('buyer AuthScreens', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (AsyncStorage.getItem as any).mockResolvedValue(null);
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
   });
 
   it('redirects login screen when token already exists', async () => {
-    (AsyncStorage.getItem as any).mockResolvedValue('token');
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue('token');
     render(<LoginScreen navigation={navigation} />);
 
     await waitFor(() => {
@@ -55,12 +58,15 @@ describe('buyer AuthScreens', () => {
     fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.login.emptyFieldsError,
+      );
     });
   });
 
   it('logs in buyer and stores auth data', async () => {
-    (api.post as any).mockResolvedValue({
+    vi.mocked(api.post).mockResolvedValue({
       token: 'token-1',
       user: { role: 'BUYER', name: 'B', email: 'b@example.com' },
     });
@@ -83,24 +89,31 @@ describe('buyer AuthScreens', () => {
   });
 
   it('rejects non-buyer login attempts', async () => {
-    (api.post as any).mockResolvedValue({
+    vi.mocked(api.post).mockResolvedValue({
       token: 'token-2',
       user: { role: ROLES.SELLER, name: 'S', email: 's@example.com' },
     });
 
     const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 's@example.com' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: 'pass1234' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), {
+      target: { value: 's@example.com' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), {
+      target: { value: 'pass1234' },
+    });
     fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.wrongRoleError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.login.wrongRoleError,
+      );
       expect(navigation.replace).not.toHaveBeenCalledWith('Main');
     });
   });
 
   it('shows API error on login failure', async () => {
-    (api.post as any).mockRejectedValue(new Error('Bad credentials'));
+    vi.mocked(api.post).mockRejectedValue(new Error('Bad credentials'));
 
     const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
     fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 'b@example.com' } });
@@ -112,25 +125,84 @@ describe('buyer AuthScreens', () => {
     });
   });
 
+  it('shows generic error title for non-error login failures', async () => {
+    vi.mocked(api.post).mockRejectedValue('unknown');
+
+    const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), {
+      target: { value: 'b@example.com' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), {
+      target: { value: 'wrong12' },
+    });
+    fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.common.alertErrorTitle,
+      );
+    });
+  });
+
+  it('falls back to empty-field message for unknown login validation issue', async () => {
+    const safeParseMock = vi
+      .spyOn(INPUT_SCHEMAS.auth.loginForm, 'safeParse')
+      .mockReturnValue({
+        success: false,
+        error: {
+          issues: [{ path: ['unknown'] }],
+        },
+      } as never);
+
+    const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), {
+      target: { value: 'b@example.com' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), {
+      target: { value: 'pass1234' },
+    });
+    fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.login.emptyFieldsError,
+      );
+    });
+
+    safeParseMock.mockRestore();
+  });
+
   it('shows invalid email alert for malformed login email', async () => {
     const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 'invalid-email' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), {
+      target: { value: 'invalid-email' },
+    });
     fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: 'pass1234' } });
     fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.invalidEmailError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.login.invalidEmailError,
+      );
     });
   });
 
   it('shows invalid password alert for short login password', async () => {
     const { getByPlaceholderText, getByText } = render(<LoginScreen navigation={navigation} />);
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), { target: { value: 'buyer@example.com' } });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.emailPlaceholder), {
+      target: { value: 'buyer@example.com' },
+    });
     fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.login.passwordPlaceholder), { target: { value: '12345' } });
     fireEvent.click(getByText(UI_STRINGS.auth.login.submit));
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.invalidPasswordError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.login.invalidPasswordError,
+      );
     });
   });
 
@@ -141,7 +213,7 @@ describe('buyer AuthScreens', () => {
   });
 
   it('registers buyer and navigates to Main', async () => {
-    (api.post as any).mockResolvedValue({
+    vi.mocked(api.post).mockResolvedValue({
       token: 'token-3',
       user: { role: ROLES.BUYER, name: 'Buyer One', email: 'buyer1@example.com' },
     });
@@ -173,17 +245,28 @@ describe('buyer AuthScreens', () => {
     fireEvent.click(getAllByText(UI_STRINGS.auth.register.submit)[1]);
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.register.requiredFieldsError,
+      );
     });
   });
 
   it('shows API error on register failure', async () => {
-    (api.post as any).mockRejectedValue(new Error('Email exists'));
+    vi.mocked(api.post).mockRejectedValue(new Error('Email exists'));
 
-    const { getByPlaceholderText, getAllByText } = render(<RegisterScreen navigation={navigation} />);
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), { target: { value: 'Buyer One' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), { target: { value: 'buyer1@example.com' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), { target: { value: 'pass1234' } });
+    const { getByPlaceholderText, getAllByText } = render(
+      <RegisterScreen navigation={navigation} />,
+    );
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), {
+      target: { value: 'Buyer One' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), {
+      target: { value: 'buyer1@example.com' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), {
+      target: { value: 'pass1234' },
+    });
     fireEvent.click(getAllByText(UI_STRINGS.auth.register.submit)[1]);
 
     await waitFor(() => {
@@ -192,26 +275,48 @@ describe('buyer AuthScreens', () => {
   });
 
   it('shows invalid password alert on register for short password', async () => {
-    const { getByPlaceholderText, getAllByText } = render(<RegisterScreen navigation={navigation} />);
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), { target: { value: 'Buyer One' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), { target: { value: 'buyer1@example.com' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), { target: { value: '12345' } });
+    const { getByPlaceholderText, getAllByText } = render(
+      <RegisterScreen navigation={navigation} />,
+    );
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), {
+      target: { value: 'Buyer One' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), {
+      target: { value: 'buyer1@example.com' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), {
+      target: { value: '12345' },
+    });
     fireEvent.click(getAllByText(UI_STRINGS.auth.register.submit)[1]);
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.invalidPasswordError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.register.invalidPasswordError,
+      );
     });
   });
 
   it('shows invalid email alert on register for malformed email', async () => {
-    const { getByPlaceholderText, getAllByText } = render(<RegisterScreen navigation={navigation} />);
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), { target: { value: 'Buyer One' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), { target: { value: 'invalid-email' } });
-    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), { target: { value: 'pass1234' } });
+    const { getByPlaceholderText, getAllByText } = render(
+      <RegisterScreen navigation={navigation} />,
+    );
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.namePlaceholder), {
+      target: { value: 'Buyer One' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.emailPlaceholder), {
+      target: { value: 'invalid-email' },
+    });
+    fireEvent.change(getByPlaceholderText(UI_STRINGS.auth.register.passwordPlaceholder), {
+      target: { value: 'pass1234' },
+    });
     fireEvent.click(getAllByText(UI_STRINGS.auth.register.submit)[1]);
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.invalidEmailError);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        UI_STRINGS.common.alertErrorTitle,
+        UI_STRINGS.auth.register.invalidEmailError,
+      );
     });
   });
 
@@ -219,5 +324,16 @@ describe('buyer AuthScreens', () => {
     const { getByText } = render(<RegisterScreen navigation={navigation} />);
     fireEvent.click(getByText(UI_STRINGS.auth.register.loginAction));
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('does not throw when register back navigation is unavailable', () => {
+    const navWithoutBack = {
+      replace: vi.fn(),
+      navigate: vi.fn(),
+    };
+
+    const { getByText } = render(<RegisterScreen navigation={navWithoutBack} />);
+    fireEvent.click(getByText(UI_STRINGS.auth.register.loginAction));
+    expect(navWithoutBack.replace).not.toHaveBeenCalled();
   });
 });

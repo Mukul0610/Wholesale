@@ -7,13 +7,13 @@ import { BuyerDashboard } from './BuyerDashboard';
 import { API_ENDPOINTS, ROLES, ROUTES } from '@/lib/constants';
 import type { AppUser } from '@/lib/types';
 
-export default function DashboardPage() {
+export default function DashboardPage(): React.JSX.Element | null {
     const router = useRouter();
     const [user, setUser] = useState<AppUser | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        async function init() {
+        async function init(): Promise<void> {
             const res = await fetch(API_ENDPOINTS.auth.me);
             const data = await res.json();
             if (!res.ok || !data.user) {

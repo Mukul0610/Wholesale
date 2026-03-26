@@ -3,20 +3,42 @@ import { View, Text, TextInput, TouchableOpacity, Alert, ScrollView, KeyboardAvo
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
 import { API_ENDPOINTS, INPUT_SCHEMAS, ROLES, STORAGE_KEYS, UI_STRINGS } from '../constants';
+import type { AppNavigation, AuthResponse } from '../types';
 import { colors, commonStyles } from '../theme';
 
-export function LoginScreen({ navigation }: { navigation: any }) {
+type LoginScreenProps = {
+    navigation: AppNavigation;
+};
+
+type RegisterForm = {
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    address: string;
+};
+
+function getErrorMessage(error: unknown): string {
+    if (error instanceof Error) {
+        return error.message;
+    }
+    return UI_STRINGS.common.alertErrorTitle;
+}
+
+export function LoginScreen({ navigation }: LoginScreenProps): React.JSX.Element {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        AsyncStorage.getItem(STORAGE_KEYS.token).then(token => {
-            if (token) navigation.replace('Main');
+        AsyncStorage.getItem(STORAGE_KEYS.token).then((token) => {
+            if (token) {
+                navigation.replace('Main');
+            }
         });
     }, [navigation]);
 
-    const handleLogin = async () => {
+    const handleLogin = async (): Promise<void> => {
         if (!email.trim() || !password) {
             return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.emptyFieldsError);
         }
@@ -34,7 +56,7 @@ export function LoginScreen({ navigation }: { navigation: any }) {
 
         setLoading(true);
         try {
-            const data = await api.post(API_ENDPOINTS.auth.login, parsed.data);
+            const data = await api.post<AuthResponse>(API_ENDPOINTS.auth.login, parsed.data);
             if (data.user.role !== ROLES.BUYER) {
                 Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.login.wrongRoleError);
                 return;
@@ -42,8 +64,8 @@ export function LoginScreen({ navigation }: { navigation: any }) {
             await AsyncStorage.setItem(STORAGE_KEYS.token, data.token);
             await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
             navigation.replace('Main');
-        } catch (err: any) {
-            Alert.alert(UI_STRINGS.common.alertErrorTitle, err.message);
+        } catch (error: unknown) {
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, getErrorMessage(error));
         } finally {
             setLoading(false);
         }
@@ -54,22 +76,49 @@ export function LoginScreen({ navigation }: { navigation: any }) {
             <ScrollView contentContainerStyle={{ flex: 1, justifyContent: 'center', padding: 24 }}>
                 <View style={{ alignItems: 'center', marginBottom: 32 }}>
                     <Text style={{ fontSize: 48, marginBottom: 8 }}>{UI_STRINGS.auth.login.icon}</Text>
-                    <Text style={[commonStyles.title, { fontSize: 28, textAlign: 'center' }]}>{UI_STRINGS.common.appName}</Text>
+                    <Text style={[commonStyles.title, { fontSize: 28, textAlign: 'center' }]}>
+                        {UI_STRINGS.common.appName}
+                    </Text>
                     <Text style={commonStyles.subtitle}>{UI_STRINGS.auth.login.subtitle}</Text>
                 </View>
 
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.login.emailPlaceholder} placeholderTextColor={colors.textMuted}
-                    value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.login.passwordPlaceholder} placeholderTextColor={colors.textMuted}
-                    value={password} onChangeText={setPassword} secureTextEntry />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.login.emailPlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.login.passwordPlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                />
 
-                <TouchableOpacity style={[commonStyles.btnPrimary, { marginTop: 8 }]} onPress={handleLogin} disabled={loading}>
-                    <Text style={commonStyles.btnText}>{loading ? UI_STRINGS.auth.login.submitting : UI_STRINGS.auth.login.submit}</Text>
+                <TouchableOpacity
+                    style={[commonStyles.btnPrimary, { marginTop: 8 }]}
+                    onPress={handleLogin}
+                    disabled={loading}
+                >
+                    <Text style={commonStyles.btnText}>
+                        {loading ? UI_STRINGS.auth.login.submitting : UI_STRINGS.auth.login.submit}
+                    </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={{ marginTop: 20, alignItems: 'center' }} onPress={() => navigation.navigate('Register')}>
+                <TouchableOpacity
+                    style={{ marginTop: 20, alignItems: 'center' }}
+                    onPress={() => navigation.navigate('Register')}
+                >
                     <Text style={{ color: colors.textSecondary }}>
-                        {UI_STRINGS.auth.login.registerPrompt} <Text style={{ color: colors.accentSecondary }}>{UI_STRINGS.auth.login.registerAction}</Text>
+                        {UI_STRINGS.auth.login.registerPrompt}{' '}
+                        <Text style={{ color: colors.accentSecondary }}>
+                            {UI_STRINGS.auth.login.registerAction}
+                        </Text>
                     </Text>
                 </TouchableOpacity>
             </ScrollView>
@@ -77,11 +126,21 @@ export function LoginScreen({ navigation }: { navigation: any }) {
     );
 }
 
-export function RegisterScreen({ navigation }: { navigation: any }) {
-    const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', address: '' });
+export function RegisterScreen({ navigation }: LoginScreenProps): React.JSX.Element {
+    const [form, setForm] = useState<RegisterForm>({
+        name: '',
+        email: '',
+        password: '',
+        phone: '',
+        address: '',
+    });
     const [loading, setLoading] = useState(false);
 
-    const handleRegister = async () => {
+    const updateField = <T extends keyof RegisterForm>(key: T, value: RegisterForm[T]): void => {
+        setForm((prev) => ({ ...prev, [key]: value }));
+    };
+
+    const handleRegister = async (): Promise<void> => {
         if (!form.name.trim() || !form.email.trim() || !form.password) {
             return Alert.alert(UI_STRINGS.common.alertErrorTitle, UI_STRINGS.auth.register.requiredFieldsError);
         }
@@ -99,12 +158,15 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
 
         setLoading(true);
         try {
-            const data = await api.post(API_ENDPOINTS.auth.register, { ...parsed.data, role: ROLES.BUYER });
+            const data = await api.post<AuthResponse>(API_ENDPOINTS.auth.register, {
+                ...parsed.data,
+                role: ROLES.BUYER,
+            });
             await AsyncStorage.setItem(STORAGE_KEYS.token, data.token);
             await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
             navigation.replace('Main');
-        } catch (err: any) {
-            Alert.alert(UI_STRINGS.common.alertErrorTitle, err.message);
+        } catch (error: unknown) {
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, getErrorMessage(error));
         } finally {
             setLoading(false);
         }
@@ -116,24 +178,65 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
                 <Text style={[commonStyles.title, { fontSize: 28 }]}>{UI_STRINGS.auth.register.title}</Text>
                 <Text style={commonStyles.subtitle}>{UI_STRINGS.auth.register.subtitle}</Text>
 
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.register.namePlaceholder} placeholderTextColor={colors.textMuted}
-                    value={form.name} onChangeText={v => setForm({ ...form, name: v })} />
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.register.emailPlaceholder} placeholderTextColor={colors.textMuted}
-                    value={form.email} onChangeText={v => setForm({ ...form, email: v })} keyboardType="email-address" autoCapitalize="none" />
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.register.passwordPlaceholder} placeholderTextColor={colors.textMuted}
-                    value={form.password} onChangeText={v => setForm({ ...form, password: v })} secureTextEntry />
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.register.phonePlaceholder} placeholderTextColor={colors.textMuted}
-                    value={form.phone} onChangeText={v => setForm({ ...form, phone: v })} keyboardType="phone-pad" />
-                <TextInput style={commonStyles.input} placeholder={UI_STRINGS.auth.register.addressPlaceholder} placeholderTextColor={colors.textMuted}
-                    value={form.address} onChangeText={v => setForm({ ...form, address: v })} />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.register.namePlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={form.name}
+                    onChangeText={(value) => updateField('name', value)}
+                />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.register.emailPlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={form.email}
+                    onChangeText={(value) => updateField('email', value)}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.register.passwordPlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={form.password}
+                    onChangeText={(value) => updateField('password', value)}
+                    secureTextEntry
+                />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.register.phonePlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={form.phone}
+                    onChangeText={(value) => updateField('phone', value)}
+                    keyboardType="phone-pad"
+                />
+                <TextInput
+                    style={commonStyles.input}
+                    placeholder={UI_STRINGS.auth.register.addressPlaceholder}
+                    placeholderTextColor={colors.textMuted}
+                    value={form.address}
+                    onChangeText={(value) => updateField('address', value)}
+                />
 
-                <TouchableOpacity style={[commonStyles.btnPrimary, { marginTop: 8 }]} onPress={handleRegister} disabled={loading}>
-                    <Text style={commonStyles.btnText}>{loading ? UI_STRINGS.auth.register.submitting : UI_STRINGS.auth.register.submit}</Text>
+                <TouchableOpacity
+                    style={[commonStyles.btnPrimary, { marginTop: 8 }]}
+                    onPress={handleRegister}
+                    disabled={loading}
+                >
+                    <Text style={commonStyles.btnText}>
+                        {loading ? UI_STRINGS.auth.register.submitting : UI_STRINGS.auth.register.submit}
+                    </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={{ marginTop: 20, alignItems: 'center' }} onPress={() => navigation.goBack()}>
+                <TouchableOpacity
+                    style={{ marginTop: 20, alignItems: 'center' }}
+                    onPress={() => navigation.goBack?.()}
+                >
                     <Text style={{ color: colors.textSecondary }}>
-                        {UI_STRINGS.auth.register.loginPrompt} <Text style={{ color: colors.accentSecondary }}>{UI_STRINGS.auth.register.loginAction}</Text>
+                        {UI_STRINGS.auth.register.loginPrompt}{' '}
+                        <Text style={{ color: colors.accentSecondary }}>
+                            {UI_STRINGS.auth.register.loginAction}
+                        </Text>
                     </Text>
                 </TouchableOpacity>
             </ScrollView>

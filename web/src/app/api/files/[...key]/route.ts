@@ -1,9 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getObjectFromR2 } from '@/lib/r2';
 
 export const runtime = 'nodejs';
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ key: string[] }> }) {
+export async function GET(
+    _request: NextRequest,
+    context: { params: Promise<{ key: string[] }> },
+): Promise<NextResponse> {
     const { key: keyParts } = await context.params;
     const key = Array.isArray(keyParts) ? keyParts.join('/') : String(keyParts);
 

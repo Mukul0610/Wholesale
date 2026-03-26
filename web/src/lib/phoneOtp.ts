@@ -41,7 +41,9 @@ export async function createPhoneOtp(phone: string): Promise<{ otpId: string; co
     return { otpId: rec.id, code, expiresAt };
 }
 
-export async function consumePhoneOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+type OtpConsumeResult = { ok: true } | { ok: false; error: string; status: number };
+
+export async function consumePhoneOtp(phone: string, code: string): Promise<OtpConsumeResult> {
     const now = new Date();
 
     const rec = await prisma.phoneOtp.findFirst({

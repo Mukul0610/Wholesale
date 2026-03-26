@@ -66,6 +66,10 @@ export const UI_STRINGS = {
         },
     },
     main: {
+        common: {
+            currencyTemplate: '₹{amount}',
+            currencyPerUnitTemplate: '₹{amount}/{unit}',
+        },
         products: {
             title: '📦 My Products',
             addButton: '+ Add',

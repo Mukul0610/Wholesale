@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
@@ -6,10 +7,10 @@ import { ROLES, SELLER_SETTINGS_KEYS } from '@/lib/constants';
 
 const logger = createAppLogger('api.seller.settings');
 
-export async function GET() {
+export async function GET(): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== ROLES.SELLER) {
+        if (user?.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can view settings' }, { status: 403 });
         }
 
@@ -25,10 +26,10 @@ export async function GET() {
     }
 }
 
-export async function PUT(request: NextRequest) {
+export async function PUT(request: NextRequest): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== ROLES.SELLER) {
+        if (user?.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can update settings' }, { status: 403 });
         }
 

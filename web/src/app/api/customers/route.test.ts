@@ -69,6 +69,16 @@ describe('api/customers', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: 'BORROWER' }) }));
   });
 
+  it('POST normalizes explicit cash type and optional fields', async () => {
+    getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
+    create.mockResolvedValue({ id: 'c4' });
+    const { POST } = await import('./route');
+
+    const res = await POST({ json: vi.fn().mockResolvedValue({ name: 'Cust', type: 'cash', address: 'A1' }) } as never);
+    expect(res.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: 'CASH', address: 'A1' }) }));
+  });
+
   it('POST defaults invalid type to CASH', async () => {
     getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
     create.mockResolvedValue({ id: 'c3' });

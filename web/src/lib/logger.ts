@@ -46,7 +46,9 @@ const LOG_PURGE_INTERVAL_MS = Number.parseInt(process.env.LOG_PURGE_INTERVAL_MS 
 const DETAILED_LOGS = process.env.LOG_DETAILED === 'true';
 const IS_LOCAL = (process.env.NODE_ENV || 'development') !== 'production';
 const PERSIST_TO_FILE = process.env.LOG_PERSIST_TO_FILE === 'true' || IS_LOCAL;
-const EFFECTIVE_LOG_LEVEL = (process.env.LOG_LEVEL?.toLowerCase() as LogLevel | undefined) ||
+const configuredLogLevel = process.env.LOG_LEVEL?.toLowerCase() as LogLevel | undefined;
+const EFFECTIVE_LOG_LEVEL =
+    configuredLogLevel ||
     (DETAILED_LOGS ? LOG_LEVELS.debug : (DEFAULT_LOG_LEVEL as LogLevel));
 
 let purgeTimerStarted = false;
@@ -123,7 +125,7 @@ async function purgeExpiredLogs(): Promise<void> {
                 if (now - fileStats.mtimeMs > retentionMs) {
                     await unlink(fullPath);
                 }
-            })
+            }),
     );
 }
 
@@ -163,7 +165,26 @@ async function writeEntry(entry: LogEntry): Promise<void> {
     await appendLogEntry(entry);
 }
 
-export function createAppLogger(scope: string) {
+function isWithinTimeRange(entry: LogEntry, input: SearchLogsInput): boolean {
+    const stamp = new Date(entry.timestamp).getTime();
+    if (input.from && stamp < input.from.getTime()) return false;
+    if (input.to && stamp > input.to.getTime()) return false;
+    return true;
+}
+
+function matchesSearchInput(entry: LogEntry, line: string, input: SearchLogsInput): boolean {
+    if (input.level && entry.level !== input.level) return false;
+    if (input.scope && entry.scope !== input.scope) return false;
+    if (input.query && !line.toLowerCase().includes(input.query.toLowerCase())) return false;
+    return isWithinTimeRange(entry, input);
+}
+
+export function createAppLogger(scope: string): {
+    debug: (message: string, context?: LogContext) => void;
+    info: (message: string, context?: LogContext) => void;
+    warn: (message: string, context?: LogContext, error?: unknown) => void;
+    error: (message: string, context?: LogContext, error?: unknown) => void;
+} {
     startPurgeTimer();
 
     function withEntry(level: LogLevel, message: string, context?: LogContext, error?: unknown): Promise<void> {
@@ -187,16 +208,16 @@ export function createAppLogger(scope: string) {
     }
 
     return {
-        debug(message: string, context?: LogContext) {
+        debug(message: string, context?: LogContext): void {
             void withEntry('debug', message, context);
         },
-        info(message: string, context?: LogContext) {
+        info(message: string, context?: LogContext): void {
             void withEntry('info', message, context);
         },
-        warn(message: string, context?: LogContext, error?: unknown) {
+        warn(message: string, context?: LogContext, error?: unknown): void {
             void withEntry('warn', message, context, error);
         },
-        error(message: string, context?: LogContext, error?: unknown) {
+        error(message: string, context?: LogContext, error?: unknown): void {
             void withEntry('error', message, context, error);
         },
     };
@@ -220,14 +241,7 @@ export async function searchLogs(input: SearchLogsInput = {}): Promise<LogEntry[
         for (const line of lines) {
             const entry = parseJsonSafely(line);
             if (!entry) continue;
-
-            if (input.level && entry.level !== input.level) continue;
-            if (input.scope && entry.scope !== input.scope) continue;
-            if (input.query && !line.toLowerCase().includes(input.query.toLowerCase())) continue;
-
-            const stamp = new Date(entry.timestamp).getTime();
-            if (input.from && stamp < input.from.getTime()) continue;
-            if (input.to && stamp > input.to.getTime()) continue;
+            if (!matchesSearchInput(entry, line, input)) continue;
 
             results.push(entry);
             if (results.length >= max) {

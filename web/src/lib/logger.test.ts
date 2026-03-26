@@ -96,7 +96,7 @@ describe('logger', () => {
                     scope: 'api.products',
                     message: 'boom happened',
                 }),
-            ].join('\n')
+            ].join('\n'),
         );
 
         const found = await loggerModule.searchLogs({
@@ -145,7 +145,7 @@ describe('logger', () => {
                     scope: 'api.any',
                     message: 'inside-window',
                 }),
-            ].join('\n')
+            ].join('\n'),
         );
 
         const found = await loggerModule.searchLogs({

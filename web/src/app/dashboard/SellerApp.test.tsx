@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SellerApp } from './SellerApp';
@@ -10,7 +10,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('./SellerDashboard', () => ({
-  SellerDashboard: ({ user, categories, onLogout }: { user: { role: string }; categories: unknown[]; onLogout: () => Promise<void> }) => (
+  SellerDashboard: ({
+    user,
+    categories,
+    onLogout,
+  }: {
+    user: { role: string };
+    categories: Array<{ id: string }>;
+    onLogout: () => Promise<void>;
+  }) => (
     <div>
       <div>dashboard:{user.role}:{categories.length}</div>
       <button type="button" onClick={() => void onLogout()}>logout</button>

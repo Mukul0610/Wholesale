@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createPhoneOtp, isDevOtpReturnAllowed, normalizePhone } from '@/lib/phoneOtp';
 import { sendSms, smsProviderStatus } from '@/lib/sms';
 import { createAppLogger } from '@/lib/logger';
@@ -6,7 +7,7 @@ import { INPUT_SCHEMAS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.otp.start');
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const bodyResult = INPUT_SCHEMAS.auth.otpStartBody.safeParse(await request.json());
         if (!bodyResult.success) {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
                             ? 'Failed to send OTP SMS. Please try again.'
                             : 'SMS delivery not configured. Configure an SMS provider (e.g., Twilio) in env vars.',
                     },
-                    { status: 500 }
+                    { status: 500 },
                 );
             }
         }

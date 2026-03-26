@@ -27,18 +27,31 @@ type SearchLogsInput = {
     limit?: number;
 };
 
-const EFFECTIVE_LOG_LEVEL = ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.EXPO_PUBLIC_LOG_LEVEL ||
-    DEFAULT_LOG_LEVEL) as LogLevel;
-const DETAILED_LOGS = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.EXPO_PUBLIC_LOG_DETAILED === 'true';
+type EnvContainer = {
+    process?: {
+        env?: Record<string, string | undefined>;
+    };
+};
+
+type AsyncStorageLike = {
+    getItem?: (key: string) => Promise<string | null>;
+    setItem?: (key: string, value: string) => Promise<void>;
+};
+
+const EFFECTIVE_LOG_LEVEL = (
+    (globalThis as EnvContainer).process?.env?.EXPO_PUBLIC_LOG_LEVEL || DEFAULT_LOG_LEVEL
+) as LogLevel;
+const DETAILED_LOGS =
+    (globalThis as EnvContainer).process?.env?.EXPO_PUBLIC_LOG_DETAILED === 'true';
 
 function shouldLog(level: LogLevel): boolean {
     const configured = DETAILED_LOGS ? 'debug' : EFFECTIVE_LOG_LEVEL;
     return LOG_LEVEL_ORDER[level] >= LOG_LEVEL_ORDER[configured];
 }
 
-async function getAsyncStorage() {
+async function getAsyncStorage(): Promise<AsyncStorageLike> {
     const module = await import('@react-native-async-storage/async-storage');
-    return module.default;
+    return module.default as AsyncStorageLike;
 }
 
 async function loadStoredLogs(): Promise<LogEntry[]> {
@@ -87,15 +100,22 @@ async function writeEntry(entry: LogEntry): Promise<void> {
     await saveStoredLogs(current);
 }
 
-export function createAppLogger(scope: string) {
+type AppLogger = {
+    debug: (message: string, context?: LogContext) => void;
+    info: (message: string, context?: LogContext) => void;
+    warn: (message: string, context?: LogContext, error?: unknown) => void;
+    error: (message: string, context?: LogContext, error?: unknown) => void;
+};
+
+export function createAppLogger(scope: string): AppLogger {
     return {
-        debug(message: string, context?: LogContext) {
+        debug(message: string, context?: LogContext): void {
             void writeEntry({ timestamp: new Date().toISOString(), level: 'debug', scope, message, context });
         },
-        info(message: string, context?: LogContext) {
+        info(message: string, context?: LogContext): void {
             void writeEntry({ timestamp: new Date().toISOString(), level: 'info', scope, message, context });
         },
-        warn(message: string, context?: LogContext, error?: unknown) {
+        warn(message: string, context?: LogContext, error?: unknown): void {
             void writeEntry({
                 timestamp: new Date().toISOString(),
                 level: 'warn',
@@ -105,7 +125,7 @@ export function createAppLogger(scope: string) {
                 error: error instanceof Error ? error.message : typeof error === 'string' ? error : undefined,
             });
         },
-        error(message: string, context?: LogContext, error?: unknown) {
+        error(message: string, context?: LogContext, error?: unknown): void {
             void writeEntry({
                 timestamp: new Date().toISOString(),
                 level: 'error',

@@ -121,7 +121,7 @@ export const commonStyles = StyleSheet.create({
     },
 });
 
-export const statusColor = (status: string) => {
+export const statusColor = (status: string): { bg: string; text: string } => {
     switch (status) {
         case 'PENDING': return { bg: 'rgba(253,203,110,0.15)', text: colors.warning };
         case 'CONFIRMED': return { bg: 'rgba(116,185,255,0.15)', text: colors.info };

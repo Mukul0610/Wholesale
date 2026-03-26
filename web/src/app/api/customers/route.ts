@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { normalizePhone } from '@/lib/phoneOtp';
@@ -12,10 +13,34 @@ function normalizeCustomerType(value: unknown): 'CASH' | 'BORROWER' {
     return v === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH;
 }
 
-export async function GET() {
+type CustomerInput = {
+    name: string;
+    phone: string | null;
+    address: string | null;
+    type: 'CASH' | 'BORROWER';
+    photoUrl: string | null;
+};
+
+function parseCustomerInput(body: unknown): CustomerInput {
+    const source = (typeof body === 'object' && body !== null) ? body as Record<string, unknown> : {};
+    const name = typeof source.name === 'string' ? source.name.trim() : '';
+    const phone = normalizePhone(source.phone);
+    const address = typeof source.address === 'string' ? source.address.trim() : '';
+    const photoUrl = typeof source.photoUrl === 'string' ? source.photoUrl.trim() : '';
+
+    return {
+        name,
+        phone: phone || null,
+        address: address || null,
+        type: normalizeCustomerType(source.type),
+        photoUrl: photoUrl || null,
+    };
+}
+
+export async function GET(): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== ROLES.SELLER) {
+        if (user?.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can view customers' }, { status: 403 });
         }
 
@@ -31,32 +56,27 @@ export async function GET() {
     }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== ROLES.SELLER) {
+        if (user?.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can create customers' }, { status: 403 });
         }
 
-        const body = await request.json();
-        const name = typeof body?.name === 'string' ? body.name.trim() : '';
-        const phone = normalizePhone(body?.phone);
-        const address = typeof body?.address === 'string' ? body.address.trim() : '';
-        const type = normalizeCustomerType(body?.type);
-        const photoUrl = typeof body?.photoUrl === 'string' ? body.photoUrl.trim() : '';
+        const input = parseCustomerInput(await request.json());
 
-        if (!name) {
+        if (!input.name) {
             return NextResponse.json({ error: 'Customer name is required' }, { status: 400 });
         }
 
         const customer = await prisma.customer.create({
             data: {
                 sellerId: user.userId,
-                name,
-                phone: phone || null,
-                address: address || null,
-                type,
-                photoUrl: photoUrl || null,
+                name: input.name,
+                phone: input.phone,
+                address: input.address,
+                type: input.type,
+                photoUrl: input.photoUrl,
             },
         });
 

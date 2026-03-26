@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/auth';
 import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
@@ -7,7 +8,7 @@ import { INPUT_SCHEMAS, ROLES, STORAGE_KEYS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.login');
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const bodyResult = INPUT_SCHEMAS.auth.loginBody.safeParse(await request.json());
         if (!bodyResult.success) {

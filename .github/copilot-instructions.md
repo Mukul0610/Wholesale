@@ -12,9 +12,22 @@ After every code change, run quality checks in each touched project before sendi
 
 - Build validation where applicable
 - Type checking
-- Lint validation where configured
+
+- Lint validation (mandatory in all apps)
 - Unit test coverage where configured (`test:coverage` if present)
 - Prisma migration application for web (`prisma migrate deploy`)
+
+## Strict ESLint Contract
+
+- Keep ESLint configured and enforced in `web/`, `buyer-app/`, and `seller-app`.
+- Require `npm run lint` as the first gate inside each app `npm run pr` script.
+- Treat ESLint violations as blocking errors in local checks and CI.
+- Enforce these rule families across apps:
+	- TypeScript safety and typing: `@typescript-eslint/no-explicit-any`, `@typescript-eslint/explicit-function-return-type`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/consistent-type-imports`, `@typescript-eslint/prefer-optional-chain`, `@typescript-eslint/no-unused-vars`, and `@typescript-eslint/naming-convention`.
+	- React and hooks: `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`, `react/jsx-boolean-value`, and `react/no-danger` where applicable.
+	- Accessibility for web JSX: `jsx-a11y/alt-text`, `jsx-a11y/no-redundant-roles`, and `jsx-a11y/anchor-is-valid`.
+	- Maintainability and style: `complexity` (max 10), `max-lines` (max 300), `max-len` (max 120), single quotes, semicolons, trailing commas, `prefer-const`, `no-var`, and `object-shorthand`.
+- Enforce no-literal-strings for user-facing UI text and keep scope aligned with `UI_STRINGS` i18n policy.
 
 ## Enforcement Rules
 

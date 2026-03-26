@@ -16,7 +16,27 @@ type RegisterForm = {
     otp: string;
 };
 
-export default function RegisterPage() {
+function getOtpPlaceholder(otpSent: boolean): string {
+    if (otpSent) {
+        return AUTH_COMMON_UI.otpPlaceholderReady;
+    }
+
+    return AUTH_COMMON_UI.otpPlaceholderWaiting;
+}
+
+function getOtpButtonLabel(sendingOtp: boolean, otpSent: boolean): string {
+    if (sendingOtp) {
+        return AUTH_COMMON_UI.sendingOtp;
+    }
+
+    if (otpSent) {
+        return AUTH_COMMON_UI.resendOtp;
+    }
+
+    return AUTH_COMMON_UI.sendOtp;
+}
+
+export default function RegisterPage(): React.JSX.Element {
     const router = useRouter();
     const [form, setForm] = useState<RegisterForm>({ name: '', role: ROLES.BUYER, phone: '', address: '', otp: '' });
     const [error, setError] = useState('');
@@ -25,7 +45,7 @@ export default function RegisterPage() {
     const [otpSent, setOtpSent] = useState(false);
     const [devOtp, setDevOtp] = useState<string | null>(null);
 
-    const sendOtp = async () => {
+    const sendOtp = async (): Promise<void> => {
         setError('');
         setDevOtp(null);
         setSendingOtp(true);
@@ -47,7 +67,7 @@ export default function RegisterPage() {
         }
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
         setError('');
         setLoading(true);
@@ -114,19 +134,36 @@ export default function RegisterPage() {
 
                     <div className="form-group">
                         <label className="form-label">{AUTH_COMMON_UI.phoneLabel}</label>
-                        <input type="tel" className="form-input" placeholder={AUTH_COMMON_UI.phonePlaceholder}
-                            value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+                        <input
+                            type="tel"
+                            className="form-input"
+                            placeholder={AUTH_COMMON_UI.phonePlaceholder}
+                            value={form.phone}
+                            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                            required
+                        />
                     </div>
 
                     <div className="form-group">
                         <label className="form-label">{AUTH_COMMON_UI.otpLabel}</label>
-                        <input type="text" className="form-input" placeholder={otpSent ? AUTH_COMMON_UI.otpPlaceholderReady : AUTH_COMMON_UI.otpPlaceholderWaiting}
-                            value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} disabled={!otpSent} />
+                        <input
+                            type="text"
+                            className="form-input"
+                            placeholder={getOtpPlaceholder(otpSent)}
+                            value={form.otp}
+                            onChange={(e) => setForm({ ...form, otp: e.target.value })}
+                            disabled={!otpSent}
+                        />
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
-                        <button type="button" className="btn btn-secondary w-full" onClick={sendOtp} disabled={sendingOtp || loading}>
-                            {sendingOtp ? AUTH_COMMON_UI.sendingOtp : (otpSent ? AUTH_COMMON_UI.resendOtp : AUTH_COMMON_UI.sendOtp)}
+                        <button
+                            type="button"
+                            className="btn btn-secondary w-full"
+                            onClick={sendOtp}
+                            disabled={sendingOtp || loading}
+                        >
+                            {getOtpButtonLabel(sendingOtp, otpSent)}
                         </button>
                         <button type="submit" className="btn btn-primary w-full" disabled={loading || !otpSent}>
                             {loading ? REGISTER_UI.submitting : REGISTER_UI.submit}

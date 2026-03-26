@@ -3,8 +3,19 @@ import { createAppLogger } from './logger';
 
 const logger = createAppLogger('buyer.api');
 
+type ErrorResponse = {
+    error?: string;
+};
+
+function getErrorMessage(error: unknown): string {
+    if (error instanceof Error) {
+        return error.message;
+    }
+    return 'Request failed';
+}
+
 export const api = {
-    async request(path: string, options: RequestInit = {}) {
+    async request<T>(path: string, options: RequestInit = {}): Promise<T> {
         const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
         const token = await AsyncStorage.getItem(STORAGE_KEYS.token);
         const method = options.method || 'GET';
@@ -26,7 +37,7 @@ export const api = {
                 },
             });
 
-            const data = await res.json();
+            const data = (await res.json()) as T | ErrorResponse;
 
             if (!res.ok) {
                 logger.warn('API request failed', {
@@ -35,7 +46,8 @@ export const api = {
                     status: res.status,
                     durationMs: Date.now() - startedAt,
                 });
-                throw new Error(data.error || 'Request failed');
+                const responseError = (data as ErrorResponse).error;
+                throw new Error(responseError || 'Request failed');
             }
 
             logger.info('API request completed', {
@@ -45,7 +57,7 @@ export const api = {
                 durationMs: Date.now() - startedAt,
             });
 
-            return data;
+            return data as T;
         } catch (error) {
             logger.error(
                 'API request exception',
@@ -54,14 +66,22 @@ export const api = {
                     path,
                     durationMs: Date.now() - startedAt,
                 },
-                error
+                error,
             );
-            throw error;
+            throw new Error(getErrorMessage(error));
         }
     },
 
-    get: (path: string) => api.request(path),
-    post: (path: string, body: unknown) => api.request(path, { method: 'POST', body: JSON.stringify(body) }),
-    put: (path: string, body: unknown) => api.request(path, { method: 'PUT', body: JSON.stringify(body) }),
-    delete: (path: string) => api.request(path, { method: 'DELETE' }),
+    get<T>(path: string): Promise<T> {
+        return api.request<T>(path);
+    },
+    post<T>(path: string, body: unknown): Promise<T> {
+        return api.request<T>(path, { method: 'POST', body: JSON.stringify(body) });
+    },
+    put<T>(path: string, body: unknown): Promise<T> {
+        return api.request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
+    },
+    delete<T>(path: string): Promise<T> {
+        return api.request<T>(path, { method: 'DELETE' });
+    },
 };

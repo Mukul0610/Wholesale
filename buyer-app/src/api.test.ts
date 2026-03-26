@@ -54,4 +54,11 @@ describe('api', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('falls back to default error text for non-Error exceptions', async () => {
+    getItem.mockResolvedValue(null);
+    vi.spyOn(globalThis, 'fetch' as never).mockRejectedValue('network-down');
+
+    await expect(api.get('/api/orders')).rejects.toThrow('Request failed');
+  });
 });

@@ -2,6 +2,6 @@
 
 import { SellerApp } from '../SellerApp';
 
-export default function OrdersPage() {
+export default function OrdersPage(): React.JSX.Element {
     return <SellerApp />;
 }

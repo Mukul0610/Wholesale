@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
 import { uploadToR2 } from '@/lib/r2';
 import { randomUUID } from 'crypto';
@@ -10,7 +11,7 @@ const logger = createAppLogger('api.upload');
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
         if (!user) {
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
         if (!ALLOWED_TYPES.includes(file.type)) {
             return NextResponse.json(
                 { error: `Invalid file type. Allowed: ${ALLOWED_TYPES.join(', ')}` },
-                { status: 400 }
+                { status: 400 },
             );
         }
 

@@ -4,7 +4,7 @@ import { createAppLogger } from '@/lib/logger';
 
 const logger = createAppLogger('api.categories');
 
-export async function GET() {
+export async function GET(): Promise<NextResponse> {
     try {
         const categories = await prisma.category.findMany({
             orderBy: { name: 'asc' },

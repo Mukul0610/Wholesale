@@ -25,7 +25,7 @@ export async function getAuthUser(): Promise<JWTPayload | null> {
 
     const headerStore = await headers();
     const auth = headerStore.get('authorization') || headerStore.get('Authorization');
-    if (auth && auth.toLowerCase().startsWith('bearer ')) {
+    if (auth?.toLowerCase().startsWith('bearer ')) {
         const bearer = auth.slice(7).trim();
         if (bearer) return verifyToken(bearer);
     }

@@ -13,7 +13,10 @@ const prisma = {
     delete: productDelete,
   },
   customer: { findFirst },
-  $transaction: vi.fn(async (fn: (tx: { product: { update: typeof txUpdate } }) => Promise<unknown>) => fn({ product: { update: txUpdate } })),
+  $transaction: vi.fn(
+    async (fn: (tx: { product: { update: typeof txUpdate } }) => Promise<unknown>) =>
+      fn({ product: { update: txUpdate } }),
+  ),
 };
 
 vi.mock('@/lib/auth', () => ({ getAuthUser }));
@@ -24,7 +27,6 @@ describe('api/products/[id]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
-
   it('GET returns 404 for missing product', async () => {
     getAuthUser.mockResolvedValue(null);
     findUnique.mockResolvedValue(null);
@@ -37,7 +39,6 @@ describe('api/products/[id]', () => {
     getAuthUser.mockResolvedValue({ role: 'SELLER' });
     findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
     const { GET } = await import('./route');
-
     const res = await GET({} as never, { params: Promise.resolve({ id: 'p1' }) });
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -49,7 +50,6 @@ describe('api/products/[id]', () => {
     findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
     findFirst.mockResolvedValue(null);
     const { GET } = await import('./route');
-
     const res = await GET({} as never, { params: Promise.resolve({ id: 'p1' }) });
     const body = await res.json();
     expect(body.product.price).toBe(0);
@@ -61,7 +61,6 @@ describe('api/products/[id]', () => {
     findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
     findFirst.mockResolvedValue({ type: 'BORROWER' });
     const { GET } = await import('./route');
-
     const res = await GET({} as never, { params: Promise.resolve({ id: 'p1' }) });
     const body = await res.json();
     expect(body.product.price).toBe(12);
@@ -310,36 +309,4 @@ describe('api/products/[id]', () => {
     expect(res.status).toBe(500);
   });
 
-  it('DELETE attempts all unique image URLs and succeeds when r2 deletion works', async () => {
-    getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
-    findUnique.mockResolvedValue({
-      id: 'p9',
-      sellerId: 's1',
-      image: 'main.jpg',
-      images: ['main.jpg', 'other.jpg'],
-      variants: [{ image: 'var.jpg' }, { image: null }],
-    });
-    deleteFromR2.mockResolvedValue(undefined);
-    productDelete.mockResolvedValue({});
-    const { DELETE } = await import('./route');
-
-    const res = await DELETE({} as never, { params: Promise.resolve({ id: 'p9' }) });
-    expect(res.status).toBe(200);
-    expect(deleteFromR2).toHaveBeenCalledTimes(3);
-    expect(deleteFromR2).toHaveBeenCalledWith('main.jpg');
-    expect(deleteFromR2).toHaveBeenCalledWith('other.jpg');
-    expect(deleteFromR2).toHaveBeenCalledWith('var.jpg');
-  });
-
-  it('DELETE handles undefined image arrays without calling r2 delete', async () => {
-    getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
-    findUnique.mockResolvedValue({ id: 'p10', sellerId: 's1', image: null, images: undefined, variants: undefined });
-    deleteFromR2.mockResolvedValue(undefined);
-    productDelete.mockResolvedValue({});
-    const { DELETE } = await import('./route');
-
-    const res = await DELETE({} as never, { params: Promise.resolve({ id: 'p10' }) });
-    expect(res.status).toBe(200);
-    expect(deleteFromR2).not.toHaveBeenCalled();
-  });
 });

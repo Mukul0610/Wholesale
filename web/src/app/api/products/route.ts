@@ -1,31 +1,203 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
 import { CUSTOMER_TYPES, PRICE_MODES, ROLES } from '@/lib/constants';
+import { asStringArray, parseOptionalFloat, parseOptionalInt } from './shared';
 
 const logger = createAppLogger('api.products');
 
-function parseOptionalFloat(value: unknown): number | undefined {
-    if (value === null || value === undefined || value === '') return undefined;
-    const n = typeof value === 'number' ? value : parseFloat(String(value));
-    return Number.isFinite(n) ? n : undefined;
+function buildProductsWhere(query: {
+    category: string | null;
+    search: string | null;
+    sellerId: string | null;
+}): Record<string, unknown> {
+    const where: Record<string, unknown> = {};
+    if (query.category) where.categoryId = query.category;
+    if (query.sellerId) where.sellerId = query.sellerId;
+    if (query.search) {
+        where.OR = [
+            { name: { contains: query.search, mode: 'insensitive' } },
+            { description: { contains: query.search, mode: 'insensitive' } },
+        ];
+    }
+    return where;
 }
 
-function parseOptionalInt(value: unknown): number | undefined {
-    if (value === null || value === undefined || value === '') return undefined;
-    const n = typeof value === 'number' ? value : parseInt(String(value), 10);
-    return Number.isFinite(n) ? n : undefined;
+async function getAccessBySeller(params: {
+    userRole: string | undefined;
+    viewerPhone: string | null;
+    sellerIds: string[];
+}): Promise<Map<string, 'CASH' | 'BORROWER'>> {
+    const accessBySeller = new Map<string, 'CASH' | 'BORROWER'>();
+    if (params.userRole !== ROLES.BUYER || !params.viewerPhone || !params.sellerIds.length) {
+        return accessBySeller;
+    }
+
+    const matches = await prisma.customer.findMany({
+        where: { phone: params.viewerPhone, sellerId: { in: params.sellerIds } },
+        select: { sellerId: true, type: true },
+    });
+    for (const m of matches) {
+        accessBySeller.set(
+            m.sellerId,
+            m.type === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH,
+        );
+    }
+    return accessBySeller;
 }
 
-function asStringArray(value: unknown): string[] {
-    if (!Array.isArray(value)) return [];
-    return value
-        .filter((v) => typeof v === 'string' && v.trim().length > 0)
-        .map((v) => String(v).trim());
+function getEffectivePrice(params: {
+    isPublic: boolean;
+    accessType: 'CASH' | 'BORROWER' | null;
+    basePrice: number;
+    profitBorrow: number | null;
+    profitCash: number | null;
+}): { canSee: boolean; price: number } {
+    const canSee = params.isPublic || Boolean(params.accessType);
+    if (!canSee) {
+        return { canSee: false, price: 0 };
+    }
+
+    if (params.isPublic) {
+        return { canSee: true, price: params.basePrice };
+    }
+
+    const add =
+        params.accessType === CUSTOMER_TYPES.BORROWER
+            ? (params.profitBorrow ?? 0)
+            : (params.profitCash ?? 0);
+    return { canSee: true, price: params.basePrice + add };
 }
 
-export async function GET(request: NextRequest) {
+type ProductVariantInput = {
+    name: string;
+    stock: number;
+    image: string | null;
+    sizes: string[];
+};
+
+function buildVariantList(variants: unknown): ProductVariantInput[] {
+    if (!Array.isArray(variants)) {
+        return [];
+    }
+
+    return variants
+        .filter((v) => v && typeof v === 'object')
+        .map((v) => ({
+            name: String((v as { name?: unknown }).name || '').trim(),
+            stock: parseOptionalInt((v as { stock?: unknown }).stock) ?? 0,
+            image:
+                typeof (v as { image?: unknown }).image === 'string'
+                    ? String((v as { image?: unknown }).image).trim()
+                    : null,
+            sizes: asStringArray((v as { sizes?: unknown }).sizes),
+        }))
+        .filter((v) => v.name.length > 0);
+}
+
+type ProductCreateInput = {
+    name: string;
+    sku: string | null;
+    description: string;
+    price: number;
+    profitCash: number | null;
+    profitBorrow: number | null;
+    minOrder: number;
+    unit: string;
+    stock: number;
+    image: string | null;
+    images: string[];
+    categoryId: string;
+    material: string | null;
+    soleType: string | null;
+    weight: string | null;
+    origin: string | null;
+    variants: Array<{ name: string; stock: number; image: string | null; sizes: string[] }>;
+};
+
+function toOptionalString(value: unknown): string | null {
+    if (typeof value !== 'string') {
+        return null;
+    }
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+}
+
+async function resolveCategoryId(categoryId: unknown): Promise<string> {
+    if (typeof categoryId === 'string' && categoryId.trim().length > 0) {
+        return categoryId.trim();
+    }
+
+    const uncategorized = await prisma.category.upsert({
+        where: { name: 'Uncategorized' },
+        update: {},
+        create: { name: 'Uncategorized' },
+    });
+    return uncategorized.id;
+}
+
+function validateCreateBody(body: Record<string, unknown>): NextResponse | null {
+    if (!body.name || !body.price) {
+        return NextResponse.json({ error: 'Name and price are required' }, { status: 400 });
+    }
+
+    return null;
+}
+
+function parseRequiredPrice(price: unknown): number | NextResponse {
+    const parsedPrice = parseOptionalFloat(price);
+    if (parsedPrice === undefined) {
+        return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
+    }
+
+    return parsedPrice;
+}
+
+function parseImages(body: Record<string, unknown>): { image: string | null; images: string[] } {
+    const imageList = asStringArray(body.images);
+    const primaryImage =
+        typeof body.image === 'string' && body.image.trim() ? body.image.trim() : (imageList[0] || null);
+
+    return { image: primaryImage, images: imageList };
+}
+
+async function parseCreateInput(body: Record<string, unknown>): Promise<ProductCreateInput | NextResponse> {
+    const requiredValidation = validateCreateBody(body);
+    if (requiredValidation) {
+        return requiredValidation;
+    }
+
+    const parsedPrice = parseRequiredPrice(body.price);
+    if (parsedPrice instanceof NextResponse) {
+        return parsedPrice;
+    }
+
+    const imageData = parseImages(body);
+
+    return {
+        name: String(body.name),
+        sku: toOptionalString(body.sku),
+        description: typeof body.description === 'string' ? body.description : '',
+        price: parsedPrice,
+        profitCash: parseOptionalFloat(body.profitCash) ?? null,
+        profitBorrow: parseOptionalFloat(body.profitBorrow) ?? null,
+        minOrder: parseOptionalInt(body.minOrder) ?? 1,
+        unit: toOptionalString(body.unit) ?? 'piece',
+        stock: parseOptionalInt(body.stock) ?? 0,
+        image: imageData.image,
+        images: imageData.images,
+        categoryId: await resolveCategoryId(body.categoryId),
+        material: toOptionalString(body.material),
+        soleType: toOptionalString(body.soleType),
+        weight: toOptionalString(body.weight),
+        origin: toOptionalString(body.origin),
+        variants: buildVariantList(body.variants),
+    };
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
         const { searchParams } = new URL(request.url);
@@ -33,15 +205,7 @@ export async function GET(request: NextRequest) {
         const search = searchParams.get('search');
         const sellerId = searchParams.get('sellerId');
 
-        const where: Record<string, unknown> = {};
-        if (category) where.categoryId = category;
-        if (sellerId) where.sellerId = sellerId;
-        if (search) {
-            where.OR = [
-                { name: { contains: search, mode: 'insensitive' } },
-                { description: { contains: search, mode: 'insensitive' } },
-            ];
-        }
+        const where = buildProductsWhere({ category, search, sellerId });
 
         const products = await prisma.product.findMany({
             where,
@@ -59,39 +223,33 @@ export async function GET(request: NextRequest) {
         }
 
         // Buyers (or unauthenticated users) only see prices when allowed.
-        const viewerPhone = typeof user?.phone === 'string' && user.phone.trim().length > 0 ? user.phone.trim() : null;
+        const viewerPhone =
+            typeof user?.phone === 'string' && user.phone.trim().length > 0
+                ? user.phone.trim()
+                : null;
         const sellerIds = Array.from(new Set(products.map((p) => p.sellerId)));
 
-        const accessBySeller = new Map<string, 'CASH' | 'BORROWER'>();
-        if (user?.role === ROLES.BUYER && viewerPhone && sellerIds.length) {
-            const matches = await prisma.customer.findMany({
-                where: { phone: viewerPhone, sellerId: { in: sellerIds } },
-                select: { sellerId: true, type: true },
-            });
-            for (const m of matches) {
-                accessBySeller.set(m.sellerId, m.type === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH);
-            }
-        }
+        const accessBySeller = await getAccessBySeller({
+            userRole: user?.role,
+            viewerPhone,
+            sellerIds,
+        });
 
         const sanitized = products.map((p) => {
             const isPublic = Boolean(p.seller?.storePublic);
             const accessType = accessBySeller.get(p.sellerId) || null;
-            const canSee = isPublic || Boolean(accessType);
-
-            let effectivePrice = 0;
-            if (canSee) {
-                if (isPublic) {
-                    effectivePrice = p.price;
-                } else {
-                    const add = accessType === CUSTOMER_TYPES.BORROWER ? (p.profitBorrow ?? 0) : (p.profitCash ?? 0);
-                    effectivePrice = p.price + add;
-                }
-            }
+            const priceData = getEffectivePrice({
+                isPublic,
+                accessType,
+                basePrice: p.price,
+                profitBorrow: p.profitBorrow,
+                profitCash: p.profitCash,
+            });
 
             return {
                 ...p,
-                price: canSee ? effectivePrice : 0,
-                priceVisible: canSee,
+                price: priceData.price,
+                priceVisible: priceData.canSee,
                 priceMode: isPublic ? PRICE_MODES.BASE : (accessType || null),
             };
         });
@@ -103,96 +261,45 @@ export async function GET(request: NextRequest) {
     }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const user = await getAuthUser();
-        if (!user || user.role !== ROLES.SELLER) {
+        if (user?.role !== ROLES.SELLER) {
             return NextResponse.json({ error: 'Only sellers can create products' }, { status: 403 });
         }
 
-        const body = await request.json();
-        const {
-            name,
-            sku,
-            description,
-            price,
-            profitCash,
-            profitBorrow,
-            minOrder,
-            unit,
-            stock,
-            image,
-            images,
-            categoryId,
-            material,
-            soleType,
-            weight,
-            origin,
-            variants,
-        } = body;
-
-        if (!name || !price) {
-            return NextResponse.json({ error: 'Name and price are required' }, { status: 400 });
+        const body = (await request.json()) as Record<string, unknown>;
+        const parsed = await parseCreateInput(body);
+        if (parsed instanceof NextResponse) {
+            return parsed;
         }
-
-        const parsedPrice = parseOptionalFloat(price);
-        if (parsedPrice === undefined) {
-            return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
-        }
-
-        const resolvedDescription = typeof description === 'string' ? description : '';
-
-        let resolvedCategoryId = typeof categoryId === 'string' && categoryId.trim().length > 0 ? categoryId.trim() : null;
-        if (!resolvedCategoryId) {
-            const uncategorized = await prisma.category.upsert({
-                where: { name: 'Uncategorized' },
-                update: {},
-                create: { name: 'Uncategorized' },
-            });
-            resolvedCategoryId = uncategorized.id;
-        }
-
-        const imageList = asStringArray(images);
-        const primaryImage = typeof image === 'string' && image.trim() ? image.trim() : (imageList[0] || null);
-
-        const variantList: Array<{ name: string; stock?: number; image?: string | null; sizes?: string[] }> = Array.isArray(variants)
-            ? variants
-                .filter((v) => v && typeof v === 'object')
-                .map((v) => ({
-                    name: String((v as { name?: unknown }).name || '').trim(),
-                    stock: parseOptionalInt((v as { stock?: unknown }).stock) ?? 0,
-                    image: typeof (v as { image?: unknown }).image === 'string' ? String((v as { image?: unknown }).image).trim() : null,
-                    sizes: asStringArray((v as { sizes?: unknown }).sizes),
-                }))
-                .filter((v) => v.name.length > 0)
-            : [];
 
         const product = await prisma.product.create({
             data: {
-                name,
-                sku: typeof sku === 'string' && sku.trim() ? sku.trim() : null,
-                description: resolvedDescription,
-                price: parsedPrice,
-                profitCash: parseOptionalFloat(profitCash) ?? null,
-                profitBorrow: parseOptionalFloat(profitBorrow) ?? null,
-                minOrder: parseOptionalInt(minOrder) ?? 1,
-                unit: typeof unit === 'string' && unit.trim() ? unit.trim() : 'piece',
-                stock: parseOptionalInt(stock) ?? 0,
-                image: primaryImage,
-                images: imageList,
-                material: typeof material === 'string' && material.trim() ? material.trim() : null,
-                soleType: typeof soleType === 'string' && soleType.trim() ? soleType.trim() : null,
-                weight: typeof weight === 'string' && weight.trim() ? weight.trim() : null,
-                origin: typeof origin === 'string' && origin.trim() ? origin.trim() : null,
+                name: parsed.name,
+                sku: parsed.sku,
+                description: parsed.description,
+                price: parsed.price,
+                profitCash: parsed.profitCash,
+                profitBorrow: parsed.profitBorrow,
+                minOrder: parsed.minOrder,
+                unit: parsed.unit,
+                stock: parsed.stock,
+                image: parsed.image,
+                images: parsed.images,
+                material: parsed.material,
+                soleType: parsed.soleType,
+                weight: parsed.weight,
+                origin: parsed.origin,
                 sellerId: user.userId,
-                categoryId: resolvedCategoryId,
-                variants: variantList.length
+                categoryId: parsed.categoryId,
+                variants: parsed.variants.length
                     ? {
-                        create: variantList.map((v) => ({
+                        create: parsed.variants.map((v) => ({
                             name: v.name,
-                            stock: v.stock ?? 0,
+                            stock: v.stock,
                             image: v.image || null,
-                            sizes: v.sizes ?? [],
+                            sizes: v.sizes,
                         })),
                     }
                     : undefined,

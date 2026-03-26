@@ -7,7 +7,7 @@ import { API_ENDPOINTS, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constan
 const LOGIN_UI = UI_STRINGS.auth.login;
 const AUTH_COMMON_UI = UI_STRINGS.auth.common;
 
-export default function LoginPage() {
+export default function LoginPage(): React.JSX.Element {
     const router = useRouter();
     const [phone, setPhone] = useState('');
     const [otp, setOtp] = useState('');
@@ -17,7 +17,7 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
     const [sendingOtp, setSendingOtp] = useState(false);
 
-    const sendOtp = async () => {
+    const sendOtp = async (): Promise<void> => {
         setError('');
         setDevOtp(null);
         setSendingOtp(true);
@@ -39,7 +39,7 @@ export default function LoginPage() {
         }
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
         setError('');
         setLoading(true);
@@ -96,7 +96,11 @@ export default function LoginPage() {
                         <input
                             type="text"
                             className="form-input"
-                            placeholder={otpSent ? AUTH_COMMON_UI.otpPlaceholderReady : AUTH_COMMON_UI.otpPlaceholderWaiting}
+                            placeholder={
+                                otpSent
+                                    ? AUTH_COMMON_UI.otpPlaceholderReady
+                                    : AUTH_COMMON_UI.otpPlaceholderWaiting
+                            }
                             value={otp}
                             onChange={(e) => setOtp(e.target.value)}
                             disabled={!otpSent}
@@ -104,8 +108,15 @@ export default function LoginPage() {
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
-                        <button type="button" className="btn btn-secondary w-full" onClick={sendOtp} disabled={sendingOtp || loading}>
-                            {sendingOtp ? AUTH_COMMON_UI.sendingOtp : (otpSent ? AUTH_COMMON_UI.resendOtp : AUTH_COMMON_UI.sendOtp)}
+                        <button
+                            type="button"
+                            className="btn btn-secondary w-full"
+                            onClick={sendOtp}
+                            disabled={sendingOtp || loading}
+                        >
+                            {sendingOtp
+                                ? AUTH_COMMON_UI.sendingOtp
+                                : (otpSent ? AUTH_COMMON_UI.resendOtp : AUTH_COMMON_UI.sendOtp)}
                         </button>
                         <button type="submit" className="btn btn-primary w-full" disabled={loading || !otpSent}>
                             {loading ? LOGIN_UI.submitting : LOGIN_UI.submit}

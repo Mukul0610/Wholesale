@@ -5,7 +5,7 @@ type SendSmsInput = {
 
 function requiredEnv(name: string): string {
     const v = process.env[name];
-    if (!v || !v.trim()) throw new Error(`${name} is not set`);
+    if (!v?.trim()) throw new Error(`${name} is not set`);
     return v.trim();
 }
 
@@ -13,7 +13,7 @@ function isTwilioConfigured(): boolean {
     return Boolean(
         process.env.TWILIO_ACCOUNT_SID &&
             process.env.TWILIO_AUTH_TOKEN &&
-            process.env.TWILIO_FROM_NUMBER
+            process.env.TWILIO_FROM_NUMBER,
     );
 }
 
