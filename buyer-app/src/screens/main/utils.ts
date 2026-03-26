@@ -4,7 +4,7 @@ export function getErrorMessage(error: unknown): string {
     if (error instanceof Error) {
         return error.message;
     }
-    return UI_STRINGS.common.alertErrorTitle;
+    return UI_STRINGS.common.requestFailedMessage;
 }
 
 export function formatCurrency(amount: number): string {

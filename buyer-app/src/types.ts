@@ -3,6 +3,8 @@ export interface Product {
     name: string;
     description: string;
     price: number;
+    priceVisible?: boolean;
+    priceMode?: 'BASE' | 'CASH' | 'BORROWER' | null;
     minOrder: number;
     unit: string;
     stock: number;
@@ -38,14 +40,21 @@ export interface AppNavigation {
 }
 
 export interface AuthUser {
+    id: string;
     role: string;
     name: string;
-    email: string;
+    email: string | null;
+    phone: string | null;
 }
 
 export interface AuthResponse {
     token: string;
     user: AuthUser;
+}
+
+export interface OtpStartResponse {
+    sent?: boolean;
+    otp?: string;
 }
 
 export interface OrdersResponse {

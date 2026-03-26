@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
 import { BrowseScreen, CartScreen, OrdersScreen, ProfileScreen } from './MainScreens';
 import { api } from '../api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -67,7 +68,8 @@ describe('buyer MainScreens', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
-    vi.mocked(api.get).mockImplementation((url: string) => {
+    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
+    mockedApiGet.mockImplementation((url: string) => {
       if (url.startsWith('/api/products')) return Promise.resolve({ products: [product] });
       if (url === '/api/categories') return Promise.resolve({ categories: [{ id: 'c1', name: 'Grains', icon: '🌾' }] });
       if (url === '/api/orders') {
@@ -116,7 +118,8 @@ describe('buyer MainScreens', () => {
   });
 
   it('shows error when product fetch fails', async () => {
-    vi.mocked(api.get).mockImplementation((url: string) => {
+    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
+    mockedApiGet.mockImplementation((url: string) => {
       if (url.startsWith('/api/products')) return Promise.reject(new Error('Network error'));
       if (url === '/api/categories') return Promise.resolve({ categories: [] });
       return Promise.resolve({});
@@ -130,7 +133,8 @@ describe('buyer MainScreens', () => {
   });
 
   it('renders out-of-stock state in browse list', async () => {
-    vi.mocked(api.get).mockImplementation((url: string) => {
+    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
+    mockedApiGet.mockImplementation((url: string) => {
       if (url.startsWith('/api/products')) return Promise.resolve({ products: [{ ...product, stock: 0 }] });
       if (url === '/api/categories') return Promise.resolve({ categories: [{ id: 'c1', name: 'Grains', icon: '🌾' }] });
       return Promise.resolve({});
@@ -142,11 +146,44 @@ describe('buyer MainScreens', () => {
     expect(queryByText(BUYER_MAIN_UI.browse.addToCart)).toBeNull();
   });
 
+  it('renders locked pricing state in browse list', async () => {
+    const lockedProduct = { ...product, priceVisible: false };
+    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
+    mockedApiGet.mockImplementation((url: string) => {
+      if (url.startsWith('/api/products')) return Promise.resolve({ products: [lockedProduct] });
+      if (url === '/api/categories') return Promise.resolve({ categories: [{ id: 'c1', name: 'Grains', icon: '🌾' }] });
+      return Promise.resolve({});
+    });
+
+    const { findByText, getByText } = render(<BrowseScreen navigation={navigation} />);
+
+    await findByText(BUYER_MAIN_UI.browse.priceLocked);
+    fireEvent.click(getByText(BUYER_MAIN_UI.browse.requestAccess));
+
+    await waitFor(() => {
+      expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    });
+  });
+
+  it('shows empty state when no products are returned', async () => {
+    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
+    mockedApiGet.mockImplementation((url: string) => {
+      if (url.startsWith('/api/products')) return Promise.resolve({ products: [] });
+      if (url === '/api/categories') return Promise.resolve({ categories: [] });
+      return Promise.resolve({});
+    });
+
+    const { findByText } = render(<BrowseScreen navigation={navigation} />);
+
+    await findByText(BUYER_MAIN_UI.browse.noProducts);
+  });
+
   it('handles cart checkout and order placement', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
       JSON.stringify([{ product, quantity: 2 }]),
     );
-    vi.mocked(api.post).mockResolvedValue({ id: 'o1' });
+    const mockedApiPost = api.post as MockedFunction<typeof api.post>;
+    mockedApiPost.mockResolvedValue({ id: 'o1' });
 
     const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
     await findByText('Rice');
@@ -205,6 +242,45 @@ describe('buyer MainScreens', () => {
     });
   });
 
+  it('does not decrement quantity below min order', async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(
+      JSON.stringify([{ product, quantity: product.minOrder }]),
+    );
+
+    const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
+    await findByText('Rice');
+
+    fireEvent.click(getByText(BUYER_MAIN_UI.cart.decrement));
+
+    await waitFor(() => {
+      expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(
+        STORAGE_KEYS.cart,
+        JSON.stringify([{ product, quantity: product.minOrder }]),
+      );
+    });
+  });
+
+  it('disables checkout when cart has locked price items', async () => {
+    const lockedProduct = { ...product, priceVisible: false };
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(
+      JSON.stringify([{ product: lockedProduct, quantity: 2 }]),
+    );
+
+    const { findByText, findAllByText, getByText } = render(<CartScreen navigation={navigation} />);
+    await findByText('Rice');
+
+    await findByText(BUYER_MAIN_UI.cart.lockedPriceLabel);
+    await findByText(BUYER_MAIN_UI.cart.lockedItemsCheckoutMessage);
+    const placeholders = await findAllByText(BUYER_MAIN_UI.cart.lockedTotalPlaceholder);
+    expect(placeholders.length).toBeGreaterThan(0);
+
+    fireEvent.click(getByText(BUYER_MAIN_UI.cart.placeOrder));
+
+    await waitFor(() => {
+      expect(api.post).not.toHaveBeenCalled();
+    });
+  });
+
   it('handles order placement error and empty cart navigation', async () => {
     vi.mocked(api.post).mockRejectedValue(new Error('Order failed'));
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
@@ -233,6 +309,18 @@ describe('buyer MainScreens', () => {
     await findByText(formatUiString(BUYER_MAIN_UI.orders.itemQuantityTemplate, { name: 'Rice', quantity: 2 }));
   });
 
+  it('renders empty orders state', async () => {
+    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
+    mockedApiGet.mockImplementation((url: string) => {
+      if (url === '/api/orders') return Promise.resolve({ orders: [] });
+      return Promise.resolve({});
+    });
+
+    const { findByText } = render(<OrdersScreen />);
+
+    await findByText(BUYER_MAIN_UI.orders.emptyTitle);
+  });
+
   it('shows user and logs out from profile', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
       JSON.stringify({ name: 'Buyer One', email: 'buyer1@example.com' }),
@@ -247,5 +335,12 @@ describe('buyer MainScreens', () => {
       expect(AsyncStorage.multiRemove).toHaveBeenCalledWith([STORAGE_KEYS.token, STORAGE_KEYS.user, STORAGE_KEYS.cart]);
       expect(navigation.replace).toHaveBeenCalledWith('Login');
     });
+  });
+
+  it('shows fallback user name when profile is empty', async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
+
+    const { findByText } = render(<ProfileScreen navigation={navigation} />);
+    await findByText(BUYER_MAIN_UI.profile.fallbackName);
   });
 });
