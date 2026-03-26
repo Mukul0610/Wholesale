@@ -2,9 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, RefreshControl, Alert, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
-import { API_ENDPOINTS, ROLES, STORAGE_KEYS } from '../constants';
+import { API_ENDPOINTS, STORAGE_KEYS, UI_STRINGS, formatUiString } from '../constants';
 import type { Category, Order, Product } from '../types';
 import { colors, commonStyles, statusColor } from '../theme';
+
+const SELLER_MAIN_UI = UI_STRINGS.main;
 
 // ==== DASHBOARD / PRODUCTS ====
 export function ProductsScreen({ navigation }: { navigation: any }) {
@@ -63,17 +65,20 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
             }
             setShowModal(false);
             fetchData();
-            Alert.alert('Success', editId ? 'Product updated' : 'Product created');
+            Alert.alert(
+                SELLER_MAIN_UI.products.successTitle,
+                editId ? SELLER_MAIN_UI.products.productUpdated : SELLER_MAIN_UI.products.productCreated,
+            );
         } catch (err: any) {
-            Alert.alert('Error', err.message);
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, err.message);
         }
     };
 
     const handleDelete = (id: string) => {
-        Alert.alert('Delete', 'Are you sure?', [
-            { text: 'Cancel', style: 'cancel' },
+        Alert.alert(SELLER_MAIN_UI.products.deleteTitle, SELLER_MAIN_UI.products.deleteConfirm, [
+            { text: SELLER_MAIN_UI.products.cancelAction, style: 'cancel' },
             {
-                text: 'Delete', style: 'destructive', onPress: async () => {
+                text: SELLER_MAIN_UI.products.deleteAction, style: 'destructive', onPress: async () => {
                     try { await api.delete(`${API_ENDPOINTS.resources.products}/${id}`); fetchData(); } catch { }
                 }
             },
@@ -88,20 +93,20 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
             <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accentPrimary} />}>
                 <View style={{ padding: 16 }}>
                     <View style={commonStyles.spaceBetween}>
-                        <Text style={[commonStyles.title, { fontSize: 22 }]}>📦 My Products</Text>
+                        <Text style={[commonStyles.title, { fontSize: 22 }]}>{SELLER_MAIN_UI.products.title}</Text>
                         <TouchableOpacity style={[commonStyles.btnPrimary, { paddingVertical: 10, paddingHorizontal: 16 }]}
                             onPress={openAdd}>
-                            <Text style={[commonStyles.btnText, { fontSize: 13 }]}>+ Add</Text>
+                            <Text style={[commonStyles.btnText, { fontSize: 13 }]}>{SELLER_MAIN_UI.products.addButton}</Text>
                         </TouchableOpacity>
                     </View>
 
                     {/* Stats */}
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16, marginBottom: 16 }}>
                         {[
-                            { icon: '📦', value: products.length, label: 'Products' },
-                            { icon: '📋', value: orders.length, label: 'Orders' },
-                            { icon: '💰', value: `₹${revenue.toLocaleString()}`, label: 'Revenue' },
-                            { icon: '📊', value: totalStock, label: 'Stock' },
+                            { icon: '📦', value: products.length, label: SELLER_MAIN_UI.products.statsProducts },
+                            { icon: '📋', value: orders.length, label: SELLER_MAIN_UI.products.statsOrders },
+                            { icon: '💰', value: `₹${revenue.toLocaleString()}`, label: SELLER_MAIN_UI.products.statsRevenue },
+                            { icon: '📊', value: totalStock, label: SELLER_MAIN_UI.products.statsStock },
                         ].map((stat, i) => (
                             <View key={i} style={[commonStyles.card, { marginRight: 12, minWidth: 130, marginBottom: 0 }]}>
                                 <Text style={{ fontSize: 20, marginBottom: 4 }}>{stat.icon}</Text>
@@ -115,7 +120,7 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
                     {products.length === 0 ? (
                         <View style={commonStyles.emptyState}>
                             <Text style={commonStyles.emptyIcon}>📦</Text>
-                            <Text style={commonStyles.emptyText}>No products yet. Tap &quot;+ Add&quot; to get started!</Text>
+                            <Text style={commonStyles.emptyText}>{SELLER_MAIN_UI.products.noProducts}</Text>
                         </View>
                     ) : (
                         products.map(product => (
@@ -124,7 +129,7 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
                                     backgroundColor: colors.bgSecondary, width: 60, height: 60, borderRadius: 12,
                                     alignItems: 'center', justifyContent: 'center'
                                 }}>
-                                    <Text style={{ fontSize: 28 }}>{product.category?.icon || '📦'}</Text>
+                                    <Text style={{ fontSize: 28 }}>{product.category?.icon || SELLER_MAIN_UI.products.fallbackCategoryIcon}</Text>
                                 </View>
                                 <View style={{ flex: 1 }}>
                                     <Text style={{ color: colors.textPrimary, fontWeight: '600', marginBottom: 2 }} numberOfLines={1}>
@@ -134,17 +139,17 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
                                         ₹{product.price.toLocaleString()}/{product.unit}
                                     </Text>
                                     <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
-                                        Stock: {product.stock} | Min: {product.minOrder}
+                                        {formatUiString(SELLER_MAIN_UI.products.stockAndMinTemplate, { stock: product.stock, minOrder: product.minOrder })}
                                     </Text>
                                 </View>
                                 <View style={{ gap: 8 }}>
                                     <TouchableOpacity style={[commonStyles.btnSecondary, { paddingVertical: 6, paddingHorizontal: 12 }]}
                                         onPress={() => openEdit(product)}>
-                                        <Text style={{ color: colors.textPrimary, fontSize: 12 }}>✏️ Edit</Text>
+                                        <Text style={{ color: colors.textPrimary, fontSize: 12 }}>{SELLER_MAIN_UI.products.editButton}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity onPress={() => handleDelete(product.id)}
                                         style={{ paddingVertical: 6, alignItems: 'center' }}>
-                                        <Text style={{ color: colors.danger, fontSize: 12 }}>🗑️ Delete</Text>
+                                        <Text style={{ color: colors.danger, fontSize: 12 }}>{SELLER_MAIN_UI.products.deleteButton}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -159,27 +164,27 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
                     <View style={{ backgroundColor: colors.bgCard, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '85%' }}>
                         <ScrollView>
                             <Text style={[commonStyles.title, { fontSize: 20, marginBottom: 16 }]}>
-                                {editId ? '✏️ Edit Product' : '📦 New Product'}
+                                {editId ? SELLER_MAIN_UI.products.modalTitleEdit : SELLER_MAIN_UI.products.modalTitleNew}
                             </Text>
-                            <TextInput style={commonStyles.input} placeholder="Product Name" placeholderTextColor={colors.textMuted}
+                            <TextInput style={commonStyles.input} placeholder={SELLER_MAIN_UI.products.productNamePlaceholder} placeholderTextColor={colors.textMuted}
                                 value={form.name} onChangeText={v => setForm({ ...form, name: v })} />
                             <TextInput style={[commonStyles.input, { minHeight: 80, textAlignVertical: 'top' }]}
-                                placeholder="Description" placeholderTextColor={colors.textMuted} multiline
+                                placeholder={SELLER_MAIN_UI.products.descriptionPlaceholder} placeholderTextColor={colors.textMuted} multiline
                                 value={form.description} onChangeText={v => setForm({ ...form, description: v })} />
                             <View style={{ flexDirection: 'row', gap: 12 }}>
-                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder="Price (₹)" placeholderTextColor={colors.textMuted}
+                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder={SELLER_MAIN_UI.products.pricePlaceholder} placeholderTextColor={colors.textMuted}
                                     value={form.price} onChangeText={v => setForm({ ...form, price: v })} keyboardType="numeric" />
-                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder="Min Order" placeholderTextColor={colors.textMuted}
+                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder={SELLER_MAIN_UI.products.minOrderPlaceholder} placeholderTextColor={colors.textMuted}
                                     value={form.minOrder} onChangeText={v => setForm({ ...form, minOrder: v })} keyboardType="numeric" />
                             </View>
                             <View style={{ flexDirection: 'row', gap: 12 }}>
-                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder="Stock" placeholderTextColor={colors.textMuted}
+                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder={SELLER_MAIN_UI.products.stockPlaceholder} placeholderTextColor={colors.textMuted}
                                     value={form.stock} onChangeText={v => setForm({ ...form, stock: v })} keyboardType="numeric" />
-                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder="Unit (piece, kg...)" placeholderTextColor={colors.textMuted}
+                                <TextInput style={[commonStyles.input, { flex: 1 }]} placeholder={SELLER_MAIN_UI.products.unitPlaceholder} placeholderTextColor={colors.textMuted}
                                     value={form.unit} onChangeText={v => setForm({ ...form, unit: v })} />
                             </View>
 
-                            <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>Category:</Text>
+                            <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>{SELLER_MAIN_UI.products.categoryLabel}</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                                 {categories.map(cat => (
                                     <TouchableOpacity key={cat.id} onPress={() => setForm({ ...form, categoryId: cat.id })}
@@ -189,7 +194,7 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
                                             borderWidth: 1, borderColor: form.categoryId === cat.id ? colors.accentPrimary : colors.border
                                         }}>
                                         <Text style={{ color: form.categoryId === cat.id ? colors.accentSecondary : colors.textSecondary, fontSize: 13 }}>
-                                            {cat.icon} {cat.name}
+                                            {formatUiString(SELLER_MAIN_UI.products.formCategoryTemplate, { icon: cat.icon, name: cat.name })}
                                         </Text>
                                     </TouchableOpacity>
                                 ))}
@@ -197,10 +202,10 @@ export function ProductsScreen({ navigation }: { navigation: any }) {
 
                             <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
                                 <TouchableOpacity style={[commonStyles.btnPrimary, { flex: 1 }]} onPress={handleSave}>
-                                    <Text style={commonStyles.btnText}>{editId ? 'Save' : 'Create'}</Text>
+                                    <Text style={commonStyles.btnText}>{editId ? SELLER_MAIN_UI.products.saveButton : SELLER_MAIN_UI.products.createButton}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[commonStyles.btnSecondary, { flex: 1 }]} onPress={() => setShowModal(false)}>
-                                    <Text style={commonStyles.btnTextSecondary}>Cancel</Text>
+                                    <Text style={commonStyles.btnTextSecondary}>{SELLER_MAIN_UI.products.cancelButton}</Text>
                                 </TouchableOpacity>
                             </View>
                         </ScrollView>
@@ -228,10 +233,10 @@ export function OrdersScreen() {
     const onRefresh = async () => { setRefreshing(true); await fetchOrders(); setRefreshing(false); };
 
     const updateStatus = (orderId: string, status: string) => {
-        Alert.alert('Update', `Mark order as ${status}?`, [
-            { text: 'Cancel', style: 'cancel' },
+        Alert.alert(SELLER_MAIN_UI.orders.updateTitle, formatUiString(SELLER_MAIN_UI.orders.updatePromptTemplate, { status }), [
+            { text: SELLER_MAIN_UI.orders.cancelAction, style: 'cancel' },
             {
-                text: 'Yes', onPress: async () => {
+                text: SELLER_MAIN_UI.orders.yesAction, onPress: async () => {
                     try { await api.put(`${API_ENDPOINTS.resources.orders}/${orderId}`, { status }); fetchOrders(); } catch { }
                 }
             },
@@ -241,7 +246,7 @@ export function OrdersScreen() {
     return (
         <View style={commonStyles.container}>
             <View style={{ padding: 16 }}>
-                <Text style={[commonStyles.title, { fontSize: 22 }]}>📋 Incoming Orders</Text>
+                <Text style={[commonStyles.title, { fontSize: 22 }]}>{SELLER_MAIN_UI.orders.title}</Text>
             </View>
 
             <FlatList data={orders} keyExtractor={item => item.id}
@@ -250,7 +255,7 @@ export function OrdersScreen() {
                 ListEmptyComponent={
                     <View style={commonStyles.emptyState}>
                         <Text style={commonStyles.emptyIcon}>📋</Text>
-                        <Text style={commonStyles.emptyText}>No orders yet</Text>
+                        <Text style={commonStyles.emptyText}>{SELLER_MAIN_UI.orders.emptyTitle}</Text>
                     </View>
                 }
                 renderItem={({ item: order }) => {
@@ -280,7 +285,11 @@ export function OrdersScreen() {
                             <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
                                 {order.items.map(item => (
                                     <Text key={item.id} style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 2 }}>
-                                        {item.product.name} × {item.quantity} = ₹{(item.price * item.quantity).toLocaleString()}
+                                        {formatUiString(SELLER_MAIN_UI.orders.itemLineTemplate, {
+                                            name: item.product.name,
+                                            quantity: item.quantity,
+                                            total: (item.price * item.quantity).toLocaleString(),
+                                        })}
                                     </Text>
                                 ))}
                             </View>
@@ -289,25 +298,25 @@ export function OrdersScreen() {
                                 {order.status === 'PENDING' && (
                                     <TouchableOpacity style={{ backgroundColor: colors.success, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
                                         onPress={() => updateStatus(order.id, 'CONFIRMED')}>
-                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>✓ Confirm</Text>
+                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{SELLER_MAIN_UI.orders.confirmAction}</Text>
                                     </TouchableOpacity>
                                 )}
                                 {order.status === 'CONFIRMED' && (
                                     <TouchableOpacity style={{ backgroundColor: colors.accentPrimary, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
                                         onPress={() => updateStatus(order.id, 'SHIPPED')}>
-                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>🚚 Ship</Text>
+                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{SELLER_MAIN_UI.orders.shipAction}</Text>
                                     </TouchableOpacity>
                                 )}
                                 {order.status === 'SHIPPED' && (
                                     <TouchableOpacity style={{ backgroundColor: colors.success, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
                                         onPress={() => updateStatus(order.id, 'DELIVERED')}>
-                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>✓ Delivered</Text>
+                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{SELLER_MAIN_UI.orders.deliveredAction}</Text>
                                     </TouchableOpacity>
                                 )}
                                 {['PENDING', 'CONFIRMED'].includes(order.status) && (
                                     <TouchableOpacity style={{ backgroundColor: 'rgba(225,112,85,0.2)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
                                         onPress={() => updateStatus(order.id, 'CANCELLED')}>
-                                        <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '600' }}>✕ Cancel</Text>
+                                        <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '600' }}>{SELLER_MAIN_UI.orders.cancelOrderAction}</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
@@ -344,17 +353,17 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                         width: 80, height: 80, borderRadius: 40, backgroundColor: colors.accentPrimary,
                         alignItems: 'center', justifyContent: 'center', marginBottom: 16
                     }}>
-                        <Text style={{ fontSize: 32, color: '#fff' }}>📦</Text>
+                        <Text style={{ fontSize: 32, color: '#fff' }}>{SELLER_MAIN_UI.profile.avatarIcon}</Text>
                     </View>
-                    <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || 'Seller'}</Text>
+                    <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || SELLER_MAIN_UI.profile.fallbackName}</Text>
                     <Text style={commonStyles.subtitle}>{user?.email}</Text>
                     <View style={{ backgroundColor: 'rgba(108,92,231,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 }}>
-                        <Text style={{ color: colors.accentSecondary, fontWeight: '600', fontSize: 12 }}>{ROLES.SELLER}</Text>
+                        <Text style={{ color: colors.accentSecondary, fontWeight: '600', fontSize: 12 }}>{SELLER_MAIN_UI.profile.roleBadge}</Text>
                     </View>
                 </View>
 
                 <TouchableOpacity style={[commonStyles.btnSecondary, { marginBottom: 12 }]} onPress={handleLogout}>
-                    <Text style={[commonStyles.btnTextSecondary, { color: colors.danger }]}>Logout</Text>
+                    <Text style={[commonStyles.btnTextSecondary, { color: colors.danger }]}>{SELLER_MAIN_UI.profile.logout}</Text>
                 </TouchableOpacity>
             </View>
         </View>

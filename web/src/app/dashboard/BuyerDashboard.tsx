@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
+import Image from 'next/image';
+import { API_ENDPOINTS, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
 import type { AppUser, CartItem, Category, Order, Product } from '@/lib/types';
+
+const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 
 export function BuyerDashboard(props: { initialUser: AppUser }) {
     const router = useRouter();
@@ -62,11 +65,11 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
             setSwitchingRole(true);
             const res = await fetch(API_ENDPOINTS.auth.switchRole, { method: 'POST' });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to switch role');
+            if (!res.ok) throw new Error(data.error || BUYER_DASHBOARD_UI.messages.fallbackSwitchRoleError);
             setUser(data.user);
             window.location.href = ROUTES.dashboard;
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Failed to switch role';
+            const msg = err instanceof Error ? err.message : BUYER_DASHBOARD_UI.messages.fallbackSwitchRoleError;
             setMessage({ type: 'error', text: msg });
             setTimeout(() => setMessage({ type: '', text: '' }), 3000);
         } finally {
@@ -86,7 +89,10 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
             }
             return [...prev, { product, quantity: product.minOrder }];
         });
-        setMessage({ type: 'success', text: `${product.name} added to cart` });
+        setMessage({
+            type: 'success',
+            text: formatUiString(BUYER_DASHBOARD_UI.messages.cartAddedTemplate, { name: product.name }),
+        });
         setTimeout(() => setMessage({ type: '', text: '' }), 2000);
     };
 
@@ -125,10 +131,10 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
             setActiveTab('orders');
             fetchOrders();
             fetchProducts();
-            setMessage({ type: 'success', text: 'Order placed successfully!' });
+            setMessage({ type: 'success', text: BUYER_DASHBOARD_UI.messages.orderPlaced });
             setTimeout(() => setMessage({ type: '', text: '' }), 3000);
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Failed to place order';
+            const msg = err instanceof Error ? err.message : BUYER_DASHBOARD_UI.messages.fallbackPlaceOrderError;
             setMessage({ type: 'error', text: msg });
         }
     };
@@ -146,33 +152,33 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
         <div>
             <nav className="navbar">
                 <div className="navbar-brand">
-                    <span>🏪</span> WholesaleHub
+                    <span>{BUYER_DASHBOARD_UI.nav.brandIcon}</span> {BUYER_DASHBOARD_UI.nav.brandName}
                 </div>
                 <div className="navbar-nav">
                     <button
                         className={`nav-link ${activeTab === 'products' ? 'active' : ''}`}
                         onClick={() => setActiveTab('products')}
                     >
-                        🛍️ Browse
+                        {BUYER_DASHBOARD_UI.nav.browseTab}
                     </button>
                     <button
                         className={`nav-link ${activeTab === 'orders' ? 'active' : ''}`}
                         onClick={() => setActiveTab('orders')}
                     >
-                        📋 Orders
+                        {BUYER_DASHBOARD_UI.nav.ordersTab}
                     </button>
                     <button className="nav-link" onClick={() => setShowCart(true)}>
-                        🛒 Cart {cart.length > 0 && <span className="cart-count">{cart.length}</span>}
+                        {BUYER_DASHBOARD_UI.nav.cartButton} {cart.length > 0 && <span className="cart-count">{cart.length}</span>}
                     </button>
                     <div className="nav-user">
                         <span>{user.name}</span>
                         <span className="role-badge role-buyer">{user.role}</span>
                     </div>
                     <button className="nav-link" onClick={handleSwitchRole} disabled={switchingRole}>
-                        {switchingRole ? 'Switching…' : 'Switch to Seller'}
+                        {switchingRole ? BUYER_DASHBOARD_UI.nav.switchingRole : BUYER_DASHBOARD_UI.nav.switchToSeller}
                     </button>
                     <button className="nav-link" onClick={handleLogout}>
-                        Logout
+                        {BUYER_DASHBOARD_UI.nav.logout}
                     </button>
                 </div>
             </nav>
@@ -188,8 +194,8 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                     <div>
                         <div className="flex-between mb-3">
                             <div className="page-header" style={{ marginBottom: 0 }}>
-                                <h1 className="page-title">Browse Products</h1>
-                                <p className="page-subtitle">Find wholesale products from trusted sellers</p>
+                                <h1 className="page-title">{BUYER_DASHBOARD_UI.products.title}</h1>
+                                <p className="page-subtitle">{BUYER_DASHBOARD_UI.products.subtitle}</p>
                             </div>
                         </div>
 
@@ -199,7 +205,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                 <input
                                     type="text"
                                     className="search-input"
-                                    placeholder="Search products..."
+                                    placeholder={BUYER_DASHBOARD_UI.products.searchPlaceholder}
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                 />
@@ -211,7 +217,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                 className={`category-chip ${selectedCategory === '' ? 'active' : ''}`}
                                 onClick={() => setSelectedCategory('')}
                             >
-                                All
+                                {BUYER_DASHBOARD_UI.products.allCategory}
                             </button>
                             {categories.map((cat) => (
                                 <button
@@ -227,7 +233,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                         {products.length === 0 ? (
                             <div className="empty-state">
                                 <div className="empty-state-icon">📦</div>
-                                <p className="empty-state-text">No products found</p>
+                                <p className="empty-state-text">{BUYER_DASHBOARD_UI.products.emptyTitle}</p>
                             </div>
                         ) : (
                             <div className="product-grid">
@@ -235,13 +241,15 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                     <div key={product.id} className="product-card">
                                         <div
                                             className="product-card-image"
-                                            style={product.image ? { padding: 0, overflow: 'hidden' } : {}}
+                                            style={product.image ? { padding: 0, overflow: 'hidden', position: 'relative' } : {}}
                                         >
                                             {product.image ? (
-                                                <img
+                                                <Image
                                                     src={product.image}
                                                     alt={product.name}
-                                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    fill
+                                                    sizes="(max-width: 768px) 50vw, 25vw"
+                                                    style={{ objectFit: 'cover' }}
                                                 />
                                             ) : (
                                                 product.category?.icon || '📦'
@@ -257,14 +265,14 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                                 </div>
                                             ) : (
                                                 <div className="text-secondary text-sm" style={{ marginTop: '0.35rem' }}>
-                                                    🔒 Price visible only to approved customers
+                                                    {BUYER_DASHBOARD_UI.products.lockedPriceMessage}
                                                 </div>
                                             )}
                                             <div className="product-card-meta">
                                                 <span>
-                                                    Min: {product.minOrder} {product.unit}s
+                                                    {formatUiString(BUYER_DASHBOARD_UI.products.minTemplate, { count: product.minOrder, unit: product.unit })}
                                                 </span>
-                                                <span>Stock: {product.stock}</span>
+                                                <span>{formatUiString(BUYER_DASHBOARD_UI.products.stockTemplate, { count: product.stock })}</span>
                                             </div>
                                             <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
                                                 <button
@@ -272,7 +280,11 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                                     onClick={() => addToCart(product)}
                                                     disabled={product.stock === 0 || !product.priceVisible}
                                                 >
-                                                    {product.stock === 0 ? 'Out of Stock' : !product.priceVisible ? 'Request Access' : '🛒 Add to Cart'}
+                                                    {product.stock === 0
+                                                        ? BUYER_DASHBOARD_UI.products.outOfStock
+                                                        : !product.priceVisible
+                                                            ? BUYER_DASHBOARD_UI.products.requestAccess
+                                                            : BUYER_DASHBOARD_UI.products.addToCart}
                                                 </button>
                                             </div>
                                         </div>
@@ -286,25 +298,25 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                 {activeTab === 'orders' && (
                     <div>
                         <div className="page-header">
-                            <h1 className="page-title">My Orders</h1>
-                            <p className="page-subtitle">Track your order history</p>
+                            <h1 className="page-title">{BUYER_DASHBOARD_UI.orders.title}</h1>
+                            <p className="page-subtitle">{BUYER_DASHBOARD_UI.orders.subtitle}</p>
                         </div>
 
                         {orders.length === 0 ? (
                             <div className="empty-state">
                                 <div className="empty-state-icon">📋</div>
-                                <p className="empty-state-text">No orders yet</p>
+                                <p className="empty-state-text">{BUYER_DASHBOARD_UI.orders.emptyTitle}</p>
                             </div>
                         ) : (
                             <div className="table-wrapper">
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>Order ID</th>
-                                            <th>Items</th>
-                                            <th>Total</th>
-                                            <th>Status</th>
-                                            <th>Date</th>
+                                            <th>{BUYER_DASHBOARD_UI.orders.tableOrderId}</th>
+                                            <th>{BUYER_DASHBOARD_UI.orders.tableItems}</th>
+                                            <th>{BUYER_DASHBOARD_UI.orders.tableTotal}</th>
+                                            <th>{BUYER_DASHBOARD_UI.orders.tableStatus}</th>
+                                            <th>{BUYER_DASHBOARD_UI.orders.tableDate}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -313,7 +325,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                                 <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
                                                     {order.id.slice(0, 8)}...
                                                 </td>
-                                                <td>{`${order.items.length} item(s)`}</td>
+                                                <td>{formatUiString(BUYER_DASHBOARD_UI.orders.itemsCountTemplate, { count: order.items.length })}</td>
                                                 <td style={{ fontWeight: 600 }}>₹{order.total.toLocaleString()}</td>
                                                 <td>
                                                     <span className={`status-badge status-${order.status.toLowerCase()}`}>{order.status}</span>
@@ -334,16 +346,16 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                     <div className="modal-overlay" onClick={() => setShowCart(false)} />
                     <div className="cart-sidebar">
                         <div className="cart-header">
-                            <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>🛒 Shopping Cart</h2>
+                            <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>{BUYER_DASHBOARD_UI.cart.title}</h2>
                             <button className="btn btn-secondary btn-sm" onClick={() => setShowCart(false)}>
-                                ✕
+                                {BUYER_DASHBOARD_UI.cart.closeButton}
                             </button>
                         </div>
                         <div className="cart-items">
                             {cart.length === 0 ? (
                                 <div className="empty-state">
                                     <div className="empty-state-icon">🛒</div>
-                                    <p className="empty-state-text">Your cart is empty</p>
+                                    <p className="empty-state-text">{BUYER_DASHBOARD_UI.cart.emptyTitle}</p>
                                 </div>
                             ) : (
                                 cart.map((item) => (
@@ -351,20 +363,29 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                         <div className="cart-item-info">
                                             <div className="cart-item-name">{item.product.name}</div>
                                             <div className="cart-item-price">
-                                                {item.product.priceVisible ? `₹${item.product.price.toLocaleString()}/${item.product.unit}` : '🔒 Price locked'}
+                                                {item.product.priceVisible
+                                                    ? formatUiString(BUYER_DASHBOARD_UI.products.pricePerUnitTemplate, {
+                                                        price: item.product.price.toLocaleString(),
+                                                        unit: item.product.unit,
+                                                    })
+                                                    : BUYER_DASHBOARD_UI.cart.lockedPrice}
                                             </div>
                                             <div className="cart-item-qty">
-                                                <button onClick={() => updateCartQty(item.product.id, -1)}>−</button>
+                                                <button onClick={() => updateCartQty(item.product.id, -1)}>{BUYER_DASHBOARD_UI.cart.decrement}</button>
                                                 <span>{item.quantity}</span>
-                                                <button onClick={() => updateCartQty(item.product.id, 1)}>+</button>
+                                                <button onClick={() => updateCartQty(item.product.id, 1)}>{BUYER_DASHBOARD_UI.cart.increment}</button>
                                             </div>
                                         </div>
                                         <div>
                                             <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>
-                                                {item.product.priceVisible ? `₹${(item.product.price * item.quantity).toLocaleString()}` : '—'}
+                                                {item.product.priceVisible
+                                                    ? formatUiString(BUYER_DASHBOARD_UI.cart.priceTotalTemplate, {
+                                                        total: (item.product.price * item.quantity).toLocaleString(),
+                                                    })
+                                                    : BUYER_DASHBOARD_UI.cart.unpricedTotal}
                                             </div>
                                             <button className="btn btn-danger btn-sm" onClick={() => removeFromCart(item.product.id)}>
-                                                🗑️
+                                                {BUYER_DASHBOARD_UI.cart.removeIcon}
                                             </button>
                                         </div>
                                     </div>
@@ -374,7 +395,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                         {cart.length > 0 && (
                             <div className="cart-footer">
                                 <div className="cart-total">
-                                    <span>Total</span>
+                                    <span>{BUYER_DASHBOARD_UI.cart.totalLabel}</span>
                                     <span
                                         style={{
                                             background: 'var(--accent-gradient)',
@@ -382,7 +403,9 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                             WebkitTextFillColor: 'transparent',
                                         }}
                                     >
-                                            {cartHasLockedPrice ? '—' : `₹${cartTotal.toLocaleString()}`}
+                                            {cartHasLockedPrice
+                                                ? BUYER_DASHBOARD_UI.cart.unpricedTotal
+                                                : formatUiString(BUYER_DASHBOARD_UI.cart.priceTotalTemplate, { total: cartTotal.toLocaleString() })}
                                     </span>
                                 </div>
                                 <button
@@ -390,11 +413,11 @@ export function BuyerDashboard(props: { initialUser: AppUser }) {
                                     onClick={placeOrder}
                                         disabled={cartHasLockedPrice}
                                 >
-                                    Place Order
+                                    {BUYER_DASHBOARD_UI.cart.placeOrder}
                                 </button>
                                     {cartHasLockedPrice && (
                                         <div className="text-secondary text-sm" style={{ marginTop: '0.5rem' }}>
-                                            Remove locked items before checkout.
+                                            {BUYER_DASHBOARD_UI.cart.removeLockedItemsHint}
                                         </div>
                                     )}
                             </div>

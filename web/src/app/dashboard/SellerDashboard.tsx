@@ -1,9 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { API_ENDPOINTS, CUSTOMER_TYPES, ROUTES, SELLER_SETTINGS_KEYS } from '@/lib/constants';
+import Image from 'next/image';
+import { API_ENDPOINTS, CUSTOMER_TYPES, ROUTES, SELLER_SETTINGS_KEYS, UI_STRINGS, formatUiString } from '@/lib/constants';
 import type { AppUser, Category, Customer, Product, Order } from '@/lib/types';
+
+const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
 
 type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
 type ProductView = 'list' | 'edit';
@@ -63,6 +66,7 @@ export function SellerDashboard(props: {
     const [loadedProductId, setLoadedProductId] = useState<string | null>(null);
 
     const [message, setMessage] = useState({ type: '', text: '' });
+    const messageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const [editProduct, setEditProduct] = useState<Product | null>(null);
     const [productForm, setProductForm] = useState({
@@ -100,6 +104,20 @@ export function SellerDashboard(props: {
     const [savingSettings, setSavingSettings] = useState(false);
 
     const makeKey = useCallback(() => `${Date.now()}-${Math.random().toString(16).slice(2)}`, []);
+
+    const scheduleMessageClear = useCallback((delayMs: number) => {
+        if (messageTimeoutRef.current) clearTimeout(messageTimeoutRef.current);
+        messageTimeoutRef.current = setTimeout(() => {
+            setMessage({ type: '', text: '' });
+            messageTimeoutRef.current = null;
+        }, delayMs);
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (messageTimeoutRef.current) clearTimeout(messageTimeoutRef.current);
+        };
+    }, []);
 
     const fetchProducts = useCallback(async () => {
         const params = new URLSearchParams();
@@ -229,10 +247,10 @@ export function SellerDashboard(props: {
             setSwitchingRole(true);
             const res = await fetch(API_ENDPOINTS.auth.switchRole, { method: 'POST' });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to switch role');
+            if (!res.ok) throw new Error(data.error || SELLER_DASHBOARD_UI.messages.fallbackSwitchRoleError);
             window.location.href = ROUTES.dashboard;
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Failed to switch role';
+            const msg = err instanceof Error ? err.message : SELLER_DASHBOARD_UI.messages.fallbackSwitchRoleError;
             setMessage({ type: 'error', text: msg });
         } finally {
             setSwitchingRole(false);
@@ -280,7 +298,7 @@ export function SellerDashboard(props: {
                     fd.append('file', img.file);
                     const upRes = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: fd });
                     const upData = await upRes.json();
-                    if (!upRes.ok) throw new Error(upData.error || 'Upload failed');
+                    if (!upRes.ok) throw new Error(upData.error || SELLER_DASHBOARD_UI.products.uploadError);
                     uploadedImages.push({ ...img, url: upData.url, file: null, preview: upData.url });
                 } else if (img.url) {
                     uploadedImages.push(img);
@@ -294,7 +312,7 @@ export function SellerDashboard(props: {
                     fd.append('file', v.imageFile);
                     const upRes = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: fd });
                     const upData = await upRes.json();
-                    if (!upRes.ok) throw new Error(upData.error || 'Upload failed');
+                    if (!upRes.ok) throw new Error(upData.error || SELLER_DASHBOARD_UI.products.uploadError);
                     uploadedVariants.push({ ...v, imageUrl: upData.url, imageFile: null, imagePreview: upData.url });
                 } else {
                     uploadedVariants.push(v);
@@ -340,10 +358,10 @@ export function SellerDashboard(props: {
             });
 
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to save product');
+            if (!res.ok) throw new Error(data.error || SELLER_DASHBOARD_UI.products.fallbackSaveError);
 
-            setMessage({ type: 'success', text: editProduct ? 'Product updated!' : 'Product created!' });
-            setTimeout(() => setMessage({ type: '', text: '' }), 2500);
+            setMessage({ type: 'success', text: editProduct ? SELLER_DASHBOARD_UI.products.successUpdated : SELLER_DASHBOARD_UI.products.successCreated });
+            scheduleMessageClear(2500);
 
             await fetchProducts();
             router.push(ROUTES.dashboardProducts);
@@ -353,15 +371,15 @@ export function SellerDashboard(props: {
             setUploading(false);
         } catch (err: unknown) {
             setUploading(false);
-            const msg = err instanceof Error ? err.message : 'Failed to save product';
+            const msg = err instanceof Error ? err.message : SELLER_DASHBOARD_UI.products.fallbackSaveError;
             setMessage({ type: 'error', text: msg });
         }
-    }, [clearProductForm, editProduct, fetchProducts, images, productForm, router, variants]);
+    }, [clearProductForm, editProduct, fetchProducts, images, productForm, router, scheduleMessageClear, variants]);
 
     const handleCustomerSubmit = useCallback(async () => {
         try {
             if (!customerForm.name.trim()) {
-                setMessage({ type: 'error', text: 'Customer name is required' });
+                setMessage({ type: 'error', text: SELLER_DASHBOARD_UI.customers.customerNameRequired });
                 return;
             }
 
@@ -373,7 +391,7 @@ export function SellerDashboard(props: {
                 fd.append('file', customerPhoto.file);
                 const upRes = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: fd });
                 const upData = await upRes.json();
-                if (!upRes.ok) throw new Error(upData.error || 'Photo upload failed');
+                if (!upRes.ok) throw new Error(upData.error || SELLER_DASHBOARD_UI.customers.photoUploadError);
                 photoUrl = upData.url;
             }
 
@@ -390,44 +408,46 @@ export function SellerDashboard(props: {
             });
 
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to save customer');
+            if (!res.ok) throw new Error(data.error || SELLER_DASHBOARD_UI.customers.fallbackSaveError);
 
-            setMessage({ type: 'success', text: 'Customer added!' });
-            setTimeout(() => setMessage({ type: '', text: '' }), 2500);
+            setMessage({ type: 'success', text: SELLER_DASHBOARD_UI.customers.successAdded });
+            scheduleMessageClear(2500);
             clearCustomerForm();
             await fetchCustomers();
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Failed to save customer';
+            const msg = err instanceof Error ? err.message : SELLER_DASHBOARD_UI.customers.fallbackSaveError;
             setMessage({ type: 'error', text: msg });
         } finally {
             setSavingCustomer(false);
         }
-    }, [clearCustomerForm, customerForm, customerPhoto.file, fetchCustomers]);
+    }, [clearCustomerForm, customerForm, customerPhoto.file, fetchCustomers, scheduleMessageClear]);
 
     const deleteProduct = useCallback(
         async (id: string) => {
-            if (!confirm('Delete this product?')) return;
+            if (!confirm(SELLER_DASHBOARD_UI.products.deleteConfirm)) return;
             try {
                 const res = await fetch(`${API_ENDPOINTS.resources.products}/${id}`, { method: 'DELETE' });
-                if (!res.ok) throw new Error('Failed to delete');
+                if (!res.ok) throw new Error(SELLER_DASHBOARD_UI.products.fallbackDeleteActionError);
                 await fetchProducts();
-                setMessage({ type: 'success', text: 'Product deleted' });
-                setTimeout(() => setMessage({ type: '', text: '' }), 2000);
+                setMessage({ type: 'success', text: SELLER_DASHBOARD_UI.products.successDeleted });
+                scheduleMessageClear(2000);
             } catch {
-                setMessage({ type: 'error', text: 'Failed to delete product' });
+                setMessage({ type: 'error', text: SELLER_DASHBOARD_UI.products.fallbackDeleteError });
             }
         },
-        [fetchProducts]
+        [fetchProducts, scheduleMessageClear]
     );
 
     const headerTitle = useMemo(() => {
-        if (activeSection === 'dashboard') return 'Dashboard';
-        if (activeSection === 'products' && productView === 'edit') return editProduct ? 'Edit Product' : 'Add New Product';
-        if (activeSection === 'products') return 'Products';
-        if (activeSection === 'orders') return 'Orders';
-        if (activeSection === 'customers') return 'Customers';
-        if (activeSection === 'reports') return 'Reports';
-        return 'Settings';
+        if (activeSection === 'dashboard') return SELLER_DASHBOARD_UI.header.dashboard;
+        if (activeSection === 'products' && productView === 'edit') {
+            return editProduct ? SELLER_DASHBOARD_UI.header.editProduct : SELLER_DASHBOARD_UI.header.addNewProduct;
+        }
+        if (activeSection === 'products') return SELLER_DASHBOARD_UI.header.products;
+        if (activeSection === 'orders') return SELLER_DASHBOARD_UI.header.orders;
+        if (activeSection === 'customers') return SELLER_DASHBOARD_UI.header.customers;
+        if (activeSection === 'reports') return SELLER_DASHBOARD_UI.header.reports;
+        return SELLER_DASHBOARD_UI.header.settings;
     }, [activeSection, editProduct, productView]);
 
     const showBack = activeSection === 'products' && productView === 'edit';
@@ -447,8 +467,8 @@ export function SellerDashboard(props: {
                 <div className="admin-brand">
                     <div className="admin-brand-dot">●</div>
                     <div>
-                        <div className="admin-brand-title">New Rai</div>
-                        <div className="admin-brand-sub">Wholesale Admin</div>
+                        <div className="admin-brand-title">{SELLER_DASHBOARD_UI.nav.brandTitle}</div>
+                        <div className="admin-brand-sub">{SELLER_DASHBOARD_UI.nav.brandSubtitle}</div>
                     </div>
                 </div>
 
@@ -456,44 +476,44 @@ export function SellerDashboard(props: {
                     <button className={`admin-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`}
                         onClick={() => router.push(ROUTES.dashboard)}>
                         <span className="admin-nav-icon">▦</span>
-                        Dashboard
+                        {SELLER_DASHBOARD_UI.nav.dashboard}
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'products' ? 'active' : ''}`}
                         onClick={() => router.push(ROUTES.dashboardProducts)}>
                         <span className="admin-nav-icon">🧊</span>
-                        Products
+                        {SELLER_DASHBOARD_UI.nav.products}
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'orders' ? 'active' : ''}`}
                         onClick={() => router.push(ROUTES.dashboardOrders)}>
                         <span className="admin-nav-icon">🧾</span>
-                        Orders
+                        {SELLER_DASHBOARD_UI.nav.orders}
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'customers' ? 'active' : ''}`}
                         onClick={() => router.push(ROUTES.dashboardCustomers)}>
                         <span className="admin-nav-icon">👥</span>
-                        Customers
+                        {SELLER_DASHBOARD_UI.nav.customers}
                     </button>
                     <button className={`admin-nav-item ${activeSection === 'reports' ? 'active' : ''}`}
                         onClick={() => router.push(ROUTES.dashboardReports)}>
                         <span className="admin-nav-icon">📊</span>
-                        Reports
+                        {SELLER_DASHBOARD_UI.nav.reports}
                     </button>
                 </nav>
 
                 <div className="admin-sidebar-footer">
                     <button className={`admin-nav-item ${activeSection === 'settings' ? 'active' : ''}`} onClick={() => router.push(ROUTES.dashboardSettings)}>
                         <span className="admin-nav-icon">⚙️</span>
-                        Settings
+                        {SELLER_DASHBOARD_UI.nav.settings}
                     </button>
                     <button className="admin-nav-item" onClick={handleSwitchRole} disabled={switchingRole}>
                         <span className="admin-nav-icon">🔁</span>
-                        {switchingRole ? 'Switching…' : 'Switch to Buyer'}
+                        {switchingRole ? SELLER_DASHBOARD_UI.nav.switching : SELLER_DASHBOARD_UI.nav.switchToBuyer}
                     </button>
                     <button className="admin-logout" onClick={async () => {
                         await props.onLogout();
                         router.push(ROUTES.login);
                     }}>
-                        Logout
+                        {SELLER_DASHBOARD_UI.nav.logout}
                     </button>
                 </div>
             </aside>
@@ -502,7 +522,7 @@ export function SellerDashboard(props: {
                 <header className="admin-topbar">
                     <div className="admin-topbar-left">
                         {showBack && (
-                            <button className="icon-btn" onClick={() => router.push(ROUTES.dashboardProducts)} aria-label="Back">
+                            <button className="icon-btn" onClick={() => router.push(ROUTES.dashboardProducts)} aria-label={SELLER_DASHBOARD_UI.nav.backButtonAriaLabel}>
                                 ←
                             </button>
                         )}
@@ -513,15 +533,15 @@ export function SellerDashboard(props: {
                         {activeSection === 'products' && productView === 'edit' ? (
                             <>
                                 <button className="btn btn-secondary" onClick={() => { clearProductForm(); router.push(ROUTES.dashboardProducts); }}>
-                                    Discard
+                                    {SELLER_DASHBOARD_UI.products.discard}
                                 </button>
                                 <button className="btn btn-primary" onClick={handleProductSubmit} disabled={uploading}>
-                                    {uploading ? 'Uploading…' : 'Save & Publish'}
+                                    {uploading ? SELLER_DASHBOARD_UI.products.uploading : SELLER_DASHBOARD_UI.products.saveAndPublish}
                                 </button>
                             </>
                         ) : activeSection === 'products' ? (
                             <button className="btn btn-primary" onClick={openCreateProduct}>
-                                + Add Product
+                                {SELLER_DASHBOARD_UI.products.addProduct}
                             </button>
                         ) : null}
                     </div>
@@ -539,22 +559,22 @@ export function SellerDashboard(props: {
                             <div className="stat-card">
                                 <div className="stat-icon">📦</div>
                                 <div className="stat-value">{products.length}</div>
-                                <div className="stat-label">Total Products</div>
+                                <div className="stat-label">{SELLER_DASHBOARD_UI.products.totalProducts}</div>
                             </div>
                             <div className="stat-card">
                                 <div className="stat-icon">📋</div>
                                 <div className="stat-value">{orders.length}</div>
-                                <div className="stat-label">Total Orders</div>
+                                <div className="stat-label">{SELLER_DASHBOARD_UI.products.totalOrders}</div>
                             </div>
                             <div className="stat-card">
                                 <div className="stat-icon">💰</div>
                                 <div className="stat-value">₹{orders.reduce((sum, o) => sum + o.total, 0).toLocaleString()}</div>
-                                <div className="stat-label">Revenue</div>
+                                <div className="stat-label">{SELLER_DASHBOARD_UI.products.revenue}</div>
                             </div>
                             <div className="stat-card">
                                 <div className="stat-icon">📊</div>
                                 <div className="stat-value">{products.reduce((sum, p) => sum + p.stock, 0)}</div>
-                                <div className="stat-label">Items in Stock</div>
+                                <div className="stat-label">{SELLER_DASHBOARD_UI.products.itemsInStock}</div>
                             </div>
                         </div>
                     )}
@@ -564,18 +584,20 @@ export function SellerDashboard(props: {
                             {products.length === 0 ? (
                                 <div className="empty-state">
                                     <div className="empty-state-icon">📦</div>
-                                    <p className="empty-state-text">No products yet. Click “Add Product” to get started.</p>
+                                    <p className="empty-state-text">{SELLER_DASHBOARD_UI.products.emptyList}</p>
                                 </div>
                             ) : (
                                 <div className="product-grid">
                                     {products.map((product) => (
                                         <div key={product.id} className="product-card">
-                                            <div className="product-card-image" style={product.image ? { padding: 0, overflow: 'hidden' } : {}}>
+                                            <div className="product-card-image" style={product.image ? { padding: 0, overflow: 'hidden', position: 'relative' } : {}}>
                                                 {product.image ? (
-                                                    <img
+                                                    <Image
                                                         src={product.image}
                                                         alt={product.name}
-                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                        fill
+                                                        sizes="(max-width: 768px) 50vw, 25vw"
+                                                        style={{ objectFit: 'cover' }}
                                                     />
                                                 ) : (
                                                     product.category?.icon || '📦'
@@ -589,15 +611,15 @@ export function SellerDashboard(props: {
                                                     <span style={{ fontSize: '0.8rem', fontWeight: 400 }}>/{product.unit}</span>
                                                 </div>
                                                 <div className="product-card-meta">
-                                                    <span>Min: {product.minOrder} {product.unit}s</span>
-                                                    <span>Stock: {product.stock}</span>
+                                                    <span>{formatUiString(SELLER_DASHBOARD_UI.products.minTemplate, { count: product.minOrder, unit: product.unit })}</span>
+                                                    <span>{formatUiString(SELLER_DASHBOARD_UI.products.stockTemplate, { count: product.stock })}</span>
                                                 </div>
                                                 <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
                                                     <button className="btn btn-secondary btn-sm" onClick={() => openEditProduct(product)}>
-                                                        ✏️ Edit
+                                                        {SELLER_DASHBOARD_UI.products.edit}
                                                     </button>
                                                     <button className="btn btn-danger btn-sm" onClick={() => deleteProduct(product.id)}>
-                                                        🗑️
+                                                        {SELLER_DASHBOARD_UI.products.deleteIcon}
                                                     </button>
                                                 </div>
                                             </div>
@@ -613,8 +635,8 @@ export function SellerDashboard(props: {
                             <div className="admin-col">
                                 <section className="admin-card">
                                     <div className="admin-card-head">
-                                        <div className="admin-card-title">🖼️ Product Images</div>
-                                        <div className="admin-card-sub">Max 5 images</div>
+                                        <div className="admin-card-title">{SELLER_DASHBOARD_UI.products.imagesTitle}</div>
+                                        <div className="admin-card-sub">{SELLER_DASHBOARD_UI.products.imagesSub}</div>
                                     </div>
                                     <div className="image-row">
                                         <label className="image-upload">
@@ -634,18 +656,24 @@ export function SellerDashboard(props: {
                                             />
                                             <div className="image-upload-inner">
                                                 <div className="image-upload-icon">🖼️</div>
-                                                <div className="image-upload-text">Upload</div>
+                                                <div className="image-upload-text">{SELLER_DASHBOARD_UI.products.upload}</div>
                                             </div>
                                         </label>
 
                                         {images.map((img) => (
                                             <div key={img.key} className="image-thumb" style={{ position: 'relative' }}>
-                                                <img src={img.preview || img.url} alt="Preview" />
+                                                <Image
+                                                    src={img.preview || img.url}
+                                                    alt={SELLER_DASHBOARD_UI.products.imagePreviewAlt}
+                                                    fill
+                                                    sizes="120px"
+                                                    style={{ objectFit: 'cover' }}
+                                                />
                                                 <button
                                                     type="button"
                                                     className="thumb-remove"
                                                     onClick={() => setImages((prev) => prev.filter((p) => p.key !== img.key))}
-                                                    aria-label="Remove image"
+                                                    aria-label={SELLER_DASHBOARD_UI.products.removeImageAriaLabel}
                                                 >
                                                     ✕
                                                 </button>
@@ -656,14 +684,14 @@ export function SellerDashboard(props: {
 
                                 <section className="admin-card">
                                     <div className="admin-card-head">
-                                        <div className="admin-card-title">ℹ️ Basic Information</div>
+                                        <div className="admin-card-title">{SELLER_DASHBOARD_UI.products.basicInfoTitle}</div>
                                     </div>
 
                                     <div className="form-group">
-                                        <label className="form-label">Product Name</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.products.productNameLabel}</label>
                                         <input
                                             className="form-input"
-                                            placeholder="e.g. Heritage Leather Chelsea Boot"
+                                            placeholder={SELLER_DASHBOARD_UI.products.productNamePlaceholder}
                                             value={productForm.name}
                                             onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
                                         />
@@ -671,23 +699,23 @@ export function SellerDashboard(props: {
 
                                     <div className="form-grid-2">
                                         <div className="form-group">
-                                            <label className="form-label">SKU</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.products.skuLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="NRF-2024-001"
+                                                placeholder={SELLER_DASHBOARD_UI.products.skuPlaceholder}
                                                 value={productForm.sku}
                                                 onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
                                             />
                                         </div>
 
                                         <div className="form-group">
-                                            <label className="form-label">Category</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.products.categoryLabel}</label>
                                             <select
                                                 className="form-select"
                                                 value={productForm.categoryId}
                                                 onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })}
                                             >
-                                                <option value="">Select category</option>
+                                                <option value="">{SELLER_DASHBOARD_UI.products.selectCategory}</option>
                                                 {props.categories.map((cat) => (
                                                     <option key={cat.id} value={cat.id}>
                                                         {cat.icon ? `${cat.icon} ` : ''}{cat.name}
@@ -698,10 +726,10 @@ export function SellerDashboard(props: {
                                     </div>
 
                                     <div className="form-group">
-                                        <label className="form-label">Description</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.products.descriptionLabel}</label>
                                         <textarea
                                             className="form-textarea"
-                                            placeholder="Crafted with premium materials…"
+                                            placeholder={SELLER_DASHBOARD_UI.products.descriptionPlaceholder}
                                             value={productForm.description}
                                             onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
                                         />
@@ -710,25 +738,25 @@ export function SellerDashboard(props: {
 
                                 <section className="admin-card">
                                     <div className="admin-card-head">
-                                        <div className="admin-card-title">🛠️ Technical Specs</div>
-                                        <button className="link-btn" onClick={clearProductForm} type="button">Reset</button>
+                                        <div className="admin-card-title">{SELLER_DASHBOARD_UI.products.technicalSpecsTitle}</div>
+                                        <button className="link-btn" onClick={clearProductForm} type="button">{SELLER_DASHBOARD_UI.products.reset}</button>
                                     </div>
 
                                     <div className="form-grid-2">
                                         <div className="form-group">
-                                            <label className="form-label">Material</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.products.materialLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="Full-grain Leather"
+                                                placeholder={SELLER_DASHBOARD_UI.products.materialPlaceholder}
                                                 value={productForm.material}
                                                 onChange={(e) => setProductForm({ ...productForm, material: e.target.value })}
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label className="form-label">Sole Type</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.products.soleTypeLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="Goodyear Welted Rubber"
+                                                placeholder={SELLER_DASHBOARD_UI.products.soleTypePlaceholder}
                                                 value={productForm.soleType}
                                                 onChange={(e) => setProductForm({ ...productForm, soleType: e.target.value })}
                                             />
@@ -737,19 +765,19 @@ export function SellerDashboard(props: {
 
                                     <div className="form-grid-2">
                                         <div className="form-group">
-                                            <label className="form-label">Weight (per pair)</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.products.weightLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="1.2 kg"
+                                                placeholder={SELLER_DASHBOARD_UI.products.weightPlaceholder}
                                                 value={productForm.weight}
                                                 onChange={(e) => setProductForm({ ...productForm, weight: e.target.value })}
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label className="form-label">Origin</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.products.originLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="Italy / Vietnam"
+                                                placeholder={SELLER_DASHBOARD_UI.products.originPlaceholder}
                                                 value={productForm.origin}
                                                 onChange={(e) => setProductForm({ ...productForm, origin: e.target.value })}
                                             />
@@ -761,11 +789,11 @@ export function SellerDashboard(props: {
                             <div className="admin-col">
                                 <section className="admin-card">
                                     <div className="admin-card-head">
-                                        <div className="admin-card-title">💰 Wholesale & Pricing</div>
+                                        <div className="admin-card-title">{SELLER_DASHBOARD_UI.products.pricingTitle}</div>
                                     </div>
 
                                     <div className="form-group">
-                                        <label className="form-label">Minimum Order Quantity (MOQ)</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.products.minOrderLabel}</label>
                                         <div className="input-inline">
                                             <input
                                                 className="form-input"
@@ -780,34 +808,34 @@ export function SellerDashboard(props: {
 
                                     <div className="pricing-grid">
                                         <div className="pricing-cell">
-                                            <div className="pricing-label">Base Price</div>
+                                            <div className="pricing-label">{SELLER_DASHBOARD_UI.products.basePriceLabel}</div>
                                             <input
                                                 className="pricing-value"
                                                 type="number"
                                                 step="0.01"
-                                                placeholder="45.00"
+                                                placeholder={SELLER_DASHBOARD_UI.products.basePricePlaceholder}
                                                 value={productForm.price}
                                                 onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                                             />
                                         </div>
                                         <div className="pricing-cell">
-                                            <div className="pricing-label">Profit (Cash)</div>
+                                            <div className="pricing-label">{SELLER_DASHBOARD_UI.products.profitCashLabel}</div>
                                             <input
                                                 className="pricing-value"
                                                 type="number"
                                                 step="0.01"
-                                                placeholder="12.50"
+                                                placeholder={SELLER_DASHBOARD_UI.products.profitCashPlaceholder}
                                                 value={productForm.profitCash}
                                                 onChange={(e) => setProductForm({ ...productForm, profitCash: e.target.value })}
                                             />
                                         </div>
                                         <div className="pricing-cell">
-                                            <div className="pricing-label">Profit (Borrow)</div>
+                                            <div className="pricing-label">{SELLER_DASHBOARD_UI.products.profitBorrowLabel}</div>
                                             <input
                                                 className="pricing-value"
                                                 type="number"
                                                 step="0.01"
-                                                placeholder="8.20"
+                                                placeholder={SELLER_DASHBOARD_UI.products.profitBorrowPlaceholder}
                                                 value={productForm.profitBorrow}
                                                 onChange={(e) => setProductForm({ ...productForm, profitBorrow: e.target.value })}
                                             />
@@ -815,22 +843,22 @@ export function SellerDashboard(props: {
                                     </div>
 
                                     <div className="form-group" style={{ marginTop: '1rem' }}>
-                                        <label className="form-label">Unit</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.products.unitLabel}</label>
                                         <select
                                             className="form-select"
                                             value={productForm.unit}
                                             onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
                                         >
-                                            <option value="pairs">Pairs</option>
-                                            <option value="piece">Piece</option>
-                                            <option value="kg">Kg</option>
-                                            <option value="box">Box</option>
-                                            <option value="pack">Pack</option>
+                                            <option value="pairs">{SELLER_DASHBOARD_UI.products.unitPairs}</option>
+                                            <option value="piece">{SELLER_DASHBOARD_UI.products.unitPiece}</option>
+                                            <option value="kg">{SELLER_DASHBOARD_UI.products.unitKg}</option>
+                                            <option value="box">{SELLER_DASHBOARD_UI.products.unitBox}</option>
+                                            <option value="pack">{SELLER_DASHBOARD_UI.products.unitPack}</option>
                                         </select>
                                     </div>
 
                                     <div className="form-group">
-                                        <label className="form-label">Initial Stock</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.products.initialStockLabel}</label>
                                         <input
                                             className="form-input"
                                             type="number"
@@ -843,7 +871,7 @@ export function SellerDashboard(props: {
 
                                 <section className="admin-card">
                                     <div className="admin-card-head">
-                                        <div className="admin-card-title">🧩 Articles / Variants</div>
+                                        <div className="admin-card-title">{SELLER_DASHBOARD_UI.products.articlesTitle}</div>
                                         <button
                                             className="btn btn-secondary btn-sm"
                                             type="button"
@@ -862,19 +890,19 @@ export function SellerDashboard(props: {
                                                 ])
                                             }
                                         >
-                                            + Add Article
+                                            {SELLER_DASHBOARD_UI.products.addArticle}
                                         </button>
                                     </div>
 
                                     {variants.length === 0 ? (
                                         <div className="empty-state" style={{ padding: '2rem 1rem' }}>
                                             <div className="empty-state-icon">🧩</div>
-                                            <p className="empty-state-text">Add variants (articles) for colors/sizes.</p>
+                                            <p className="empty-state-text">{SELLER_DASHBOARD_UI.products.emptyVariants}</p>
                                         </div>
                                     ) : (
                                         variants.map((v) => (
                                             <div key={v.key} className="variant-card">
-                                                <label className="variant-photo" style={{ cursor: 'pointer', overflow: 'hidden' }}>
+                                                <label className="variant-photo" style={{ cursor: 'pointer', overflow: 'hidden', position: 'relative' }}>
                                                     <input
                                                         type="file"
                                                         accept="image/*"
@@ -894,19 +922,25 @@ export function SellerDashboard(props: {
                                                         }}
                                                     />
                                                     {v.imagePreview ? (
-                                                        <img src={v.imagePreview} alt="Variant" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        <Image
+                                                            src={v.imagePreview}
+                                                            alt={SELLER_DASHBOARD_UI.products.variantImageAlt}
+                                                            fill
+                                                            sizes="96px"
+                                                            style={{ objectFit: 'cover' }}
+                                                        />
                                                     ) : (
-                                                        'PHOTO'
+                                                        SELLER_DASHBOARD_UI.products.photoFallback
                                                     )}
                                                 </label>
 
                                                 <div className="variant-body">
                                                     <div className="variant-row">
                                                         <div>
-                                                            <div className="variant-label">Article Name</div>
+                                                            <div className="variant-label">{SELLER_DASHBOARD_UI.products.variantNameLabel}</div>
                                                             <input
                                                                 className="form-input"
-                                                                placeholder="Classic Tan"
+                                                                placeholder={SELLER_DASHBOARD_UI.products.variantNamePlaceholder}
                                                                 value={v.name}
                                                                 onChange={(e) =>
                                                                     setVariants((prev) =>
@@ -916,7 +950,7 @@ export function SellerDashboard(props: {
                                                             />
                                                         </div>
                                                         <div>
-                                                            <div className="variant-label">Initial Stock</div>
+                                                            <div className="variant-label">{SELLER_DASHBOARD_UI.products.variantStockLabel}</div>
                                                             <input
                                                                 className="form-input"
                                                                 type="number"
@@ -931,7 +965,7 @@ export function SellerDashboard(props: {
                                                         </div>
                                                     </div>
 
-                                                    <div className="variant-label" style={{ marginTop: '0.75rem' }}>Available Sizes</div>
+                                                    <div className="variant-label" style={{ marginTop: '0.75rem' }}>{SELLER_DASHBOARD_UI.products.variantSizesLabel}</div>
                                                     <div className="chip-row">
                                                         {v.sizes.map((s) => (
                                                             <button
@@ -947,7 +981,7 @@ export function SellerDashboard(props: {
                                                                         )
                                                                     )
                                                                 }
-                                                                aria-label={`Remove size ${s}`}
+                                                                aria-label={formatUiString(SELLER_DASHBOARD_UI.products.removeSizeAriaLabelTemplate, { size: s })}
                                                             >
                                                                 {s} ×
                                                             </button>
@@ -959,7 +993,7 @@ export function SellerDashboard(props: {
                                                             className="link-btn"
                                                             type="button"
                                                             onClick={() => {
-                                                                const size = prompt('Enter size (e.g., EU 40)');
+                                                                const size = prompt(SELLER_DASHBOARD_UI.products.sizePrompt);
                                                                 if (!size) return;
                                                                 const trimmed = size.trim();
                                                                 if (!trimmed) return;
@@ -972,7 +1006,7 @@ export function SellerDashboard(props: {
                                                                 );
                                                             }}
                                                         >
-                                                            + Add Size
+                                                            {SELLER_DASHBOARD_UI.products.addSize}
                                                         </button>
 
                                                         <button
@@ -980,7 +1014,7 @@ export function SellerDashboard(props: {
                                                             type="button"
                                                             onClick={() => setVariants((prev) => prev.filter((pv) => pv.key !== v.key))}
                                                         >
-                                                            Remove
+                                                            {SELLER_DASHBOARD_UI.products.remove}
                                                         </button>
                                                     </div>
                                                 </div>
@@ -997,11 +1031,11 @@ export function SellerDashboard(props: {
                             <table>
                                 <thead>
                                     <tr>
-                                        <th>Order ID</th>
-                                        <th>Buyer</th>
-                                        <th>Total</th>
-                                        <th>Status</th>
-                                        <th>Date</th>
+                                        <th>{SELLER_DASHBOARD_UI.products.tableOrderId}</th>
+                                        <th>{SELLER_DASHBOARD_UI.products.tableBuyer}</th>
+                                        <th>{SELLER_DASHBOARD_UI.products.tableTotal}</th>
+                                        <th>{SELLER_DASHBOARD_UI.products.tableStatus}</th>
+                                        <th>{SELLER_DASHBOARD_UI.products.tableDate}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1027,16 +1061,16 @@ export function SellerDashboard(props: {
                                 <section className="admin-card">
                                     <div className="admin-card-head">
                                         <div>
-                                            <div className="admin-card-title">➕ Add New Customer</div>
-                                            <div className="admin-card-sub">Save your buyer details for faster orders</div>
+                                            <div className="admin-card-title">{SELLER_DASHBOARD_UI.customers.addNewTitle}</div>
+                                            <div className="admin-card-sub">{SELLER_DASHBOARD_UI.customers.subtitle}</div>
                                         </div>
                                         <button className="link-btn" type="button" onClick={clearCustomerForm}>
-                                            Reset
+                                            {SELLER_DASHBOARD_UI.customers.reset}
                                         </button>
                                     </div>
 
                                     <div className="customer-photo-row">
-                                        <label className="customer-photo" aria-label="Upload customer photo">
+                                        <label className="customer-photo" aria-label={SELLER_DASHBOARD_UI.customers.uploadCustomerPhotoAriaLabel} style={{ position: 'relative' }}>
                                             <input
                                                 type="file"
                                                 accept="image/*"
@@ -1049,32 +1083,38 @@ export function SellerDashboard(props: {
                                                 }}
                                             />
                                             {customerPhoto.preview ? (
-                                                <img src={customerPhoto.preview} alt="Customer" />
+                                                <Image
+                                                    src={customerPhoto.preview}
+                                                    alt={SELLER_DASHBOARD_UI.customers.customerPhotoAlt}
+                                                    fill
+                                                    sizes="96px"
+                                                    style={{ objectFit: 'cover' }}
+                                                />
                                             ) : (
                                                 <div className="customer-photo-inner">
                                                     <div style={{ fontSize: '1.3rem' }}>📷</div>
-                                                    <div style={{ fontSize: '0.75rem' }}>Photo</div>
+                                                    <div style={{ fontSize: '0.75rem' }}>{SELLER_DASHBOARD_UI.customers.photoLabel}</div>
                                                 </div>
                                             )}
                                         </label>
 
                                         <div style={{ minWidth: 0 }}>
                                             <div className="form-group" style={{ marginBottom: 0 }}>
-                                                <label className="form-label">Customer Type</label>
+                                                <label className="form-label">{SELLER_DASHBOARD_UI.customers.customerTypeLabel}</label>
                                                 <div className="segmented">
                                                     <button
                                                         type="button"
                                                         className={`segmented-btn ${customerForm.type === CUSTOMER_TYPES.CASH ? 'active' : ''}`}
                                                         onClick={() => setCustomerForm((p) => ({ ...p, type: CUSTOMER_TYPES.CASH }))}
                                                     >
-                                                        CASH
+                                                        {SELLER_DASHBOARD_UI.customers.cash}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         className={`segmented-btn ${customerForm.type === CUSTOMER_TYPES.BORROWER ? 'active' : ''}`}
                                                         onClick={() => setCustomerForm((p) => ({ ...p, type: CUSTOMER_TYPES.BORROWER }))}
                                                     >
-                                                        BORROWER
+                                                        {SELLER_DASHBOARD_UI.customers.borrower}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1082,10 +1122,10 @@ export function SellerDashboard(props: {
                                     </div>
 
                                     <div className="form-group">
-                                        <label className="form-label">Customer Name</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.customers.customerNameLabel}</label>
                                         <input
                                             className="form-input"
-                                            placeholder="e.g. Ravi Traders"
+                                            placeholder={SELLER_DASHBOARD_UI.customers.namePlaceholder}
                                             value={customerForm.name}
                                             onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                                         />
@@ -1093,19 +1133,19 @@ export function SellerDashboard(props: {
 
                                     <div className="form-grid-2">
                                         <div className="form-group">
-                                            <label className="form-label">Phone</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.customers.phoneLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="e.g. +91 98xxxxxx"
+                                                placeholder={SELLER_DASHBOARD_UI.customers.phonePlaceholder}
                                                 value={customerForm.phone}
                                                 onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })}
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label className="form-label">Address</label>
+                                            <label className="form-label">{SELLER_DASHBOARD_UI.customers.addressLabel}</label>
                                             <input
                                                 className="form-input"
-                                                placeholder="City, Area"
+                                                placeholder={SELLER_DASHBOARD_UI.customers.addressPlaceholder}
                                                 value={customerForm.address}
                                                 onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
                                             />
@@ -1114,10 +1154,10 @@ export function SellerDashboard(props: {
 
                                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
                                         <button className="btn btn-secondary" type="button" onClick={clearCustomerForm} disabled={savingCustomer}>
-                                            Cancel
+                                            {SELLER_DASHBOARD_UI.customers.cancel}
                                         </button>
                                         <button className="btn btn-primary" type="button" onClick={handleCustomerSubmit} disabled={savingCustomer}>
-                                            {savingCustomer ? 'Saving…' : 'Save Customer'}
+                                            {savingCustomer ? SELLER_DASHBOARD_UI.settings.saving : SELLER_DASHBOARD_UI.customers.saveCustomer}
                                         </button>
                                     </div>
                                 </section>
@@ -1125,28 +1165,36 @@ export function SellerDashboard(props: {
                                 <section className="admin-card">
                                     <div className="admin-card-head">
                                         <div>
-                                            <div className="admin-card-title">👥 Customers</div>
-                                            <div className="admin-card-sub">{customers.length} total</div>
+                                            <div className="admin-card-title">{SELLER_DASHBOARD_UI.customers.listTitle}</div>
+                                            <div className="admin-card-sub">{formatUiString(SELLER_DASHBOARD_UI.customers.totalTemplate, { count: customers.length })}</div>
                                         </div>
                                     </div>
 
                                     {customers.length === 0 ? (
                                         <div className="empty-state" style={{ padding: '2rem 1rem' }}>
                                             <div className="empty-state-icon">👥</div>
-                                            <p className="empty-state-text">No customers yet. Add your first customer above.</p>
+                                            <p className="empty-state-text">{SELLER_DASHBOARD_UI.customers.emptyList}</p>
                                         </div>
                                     ) : (
                                         <div className="customer-list">
                                             {customers.slice(0, 8).map((c) => (
                                                 <div key={c.id} className="customer-row">
                                                     <div className="customer-row-left">
-                                                        <div className="customer-avatar">
-                                                            {c.photoUrl ? <img src={c.photoUrl} alt={c.name} /> : '👤'}
+                                                        <div className="customer-avatar" style={c.photoUrl ? { position: 'relative' } : {}}>
+                                                            {c.photoUrl ? (
+                                                                <Image
+                                                                    src={c.photoUrl}
+                                                                    alt={c.name}
+                                                                    fill
+                                                                    sizes="40px"
+                                                                    style={{ objectFit: 'cover' }}
+                                                                />
+                                                            ) : '👤'}
                                                         </div>
                                                         <div style={{ minWidth: 0 }}>
                                                             <div className="customer-name">{c.name}</div>
                                                             <div className="customer-sub text-secondary text-sm">
-                                                                {(c.phone || '—')}{c.address ? ` • ${c.address}` : ''}
+                                                                {(c.phone || SELLER_DASHBOARD_UI.customers.defaultValue)}{c.address ? ` • ${c.address}` : ''}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1162,20 +1210,20 @@ export function SellerDashboard(props: {
                                 <section className="admin-card">
                                     <div className="admin-card-head">
                                         <div>
-                                            <div className="admin-card-title">📌 Customer Onboarding</div>
-                                            <div className="admin-card-sub">A quick checklist</div>
+                                            <div className="admin-card-title">{SELLER_DASHBOARD_UI.customers.onboardingTitle}</div>
+                                            <div className="admin-card-sub">{SELLER_DASHBOARD_UI.customers.onboardingSubtitle}</div>
                                         </div>
                                     </div>
 
                                     <div className="text-secondary" style={{ lineHeight: 1.65 }}>
                                         <div className="font-bold" style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
-                                            Tips
+                                            {SELLER_DASHBOARD_UI.customers.onboardingTipsTitle}
                                         </div>
                                         <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
-                                            <li>Add a clear name (shop name)</li>
-                                            <li>Phone helps confirm orders faster</li>
-                                            <li>Set type: CASH or BORROWER</li>
-                                            <li>Keep address short and searchable</li>
+                                            <li>{SELLER_DASHBOARD_UI.customers.onboardingTipName}</li>
+                                            <li>{SELLER_DASHBOARD_UI.customers.onboardingTipPhone}</li>
+                                            <li>{SELLER_DASHBOARD_UI.customers.onboardingTipType}</li>
+                                            <li>{SELLER_DASHBOARD_UI.customers.onboardingTipAddress}</li>
                                         </ul>
                                     </div>
                                 </section>
@@ -1189,33 +1237,33 @@ export function SellerDashboard(props: {
                                 <section className="admin-card">
                                     <div className="admin-card-head">
                                         <div>
-                                            <div className="admin-card-title">⚙️ Store Settings</div>
-                                            <div className="admin-card-sub">Control who can see pricing</div>
+                                            <div className="admin-card-title">{SELLER_DASHBOARD_UI.settings.storeSettings}</div>
+                                            <div className="admin-card-sub">{SELLER_DASHBOARD_UI.settings.storeSettingsSubtitle}</div>
                                         </div>
                                     </div>
 
                                     <div className="form-group">
-                                        <label className="form-label">Store Visibility</label>
+                                        <label className="form-label">{SELLER_DASHBOARD_UI.settings.storeVisibilityLabel}</label>
                                         <div className="segmented">
                                             <button
                                                 type="button"
                                                 className={`segmented-btn ${storePublic ? '' : 'active'}`}
                                                 onClick={() => setStorePublic(false)}
                                             >
-                                                PRIVATE
+                                                {SELLER_DASHBOARD_UI.settings.privateMode}
                                             </button>
                                             <button
                                                 type="button"
                                                 className={`segmented-btn ${storePublic ? 'active' : ''}`}
                                                 onClick={() => setStorePublic(true)}
                                             >
-                                                PUBLIC
+                                                {SELLER_DASHBOARD_UI.settings.publicMode}
                                             </button>
                                         </div>
                                         <div className="text-secondary text-sm" style={{ marginTop: '0.5rem', lineHeight: 1.5 }}>
                                             {storePublic
-                                                ? 'Public: Anyone can browse your products and see base price.'
-                                                : 'Private: Only customers you onboard (by phone) can see prices and place orders.'}
+                                                ? SELLER_DASHBOARD_UI.settings.publicDescription
+                                                : SELLER_DASHBOARD_UI.settings.privateDescription}
                                         </div>
                                     </div>
 
@@ -1233,18 +1281,18 @@ export function SellerDashboard(props: {
                                                         body: JSON.stringify({ [SELLER_SETTINGS_KEYS.storePublic]: storePublic }),
                                                     });
                                                     const data = await res.json();
-                                                    if (!res.ok) throw new Error(data.error || 'Failed to save settings');
-                                                    setMessage({ type: 'success', text: 'Settings saved' });
-                                                    setTimeout(() => setMessage({ type: '', text: '' }), 2000);
+                                                    if (!res.ok) throw new Error(data.error || SELLER_DASHBOARD_UI.settings.fallbackSaveError);
+                                                    setMessage({ type: 'success', text: SELLER_DASHBOARD_UI.settings.successSaved });
+                                                    scheduleMessageClear(2000);
                                                 } catch (err: unknown) {
-                                                    const msg = err instanceof Error ? err.message : 'Failed to save settings';
+                                                    const msg = err instanceof Error ? err.message : SELLER_DASHBOARD_UI.settings.fallbackSaveError;
                                                     setMessage({ type: 'error', text: msg });
                                                 } finally {
                                                     setSavingSettings(false);
                                                 }
                                             }}
                                         >
-                                            {savingSettings ? 'Saving…' : 'Save Settings'}
+                                            {savingSettings ? SELLER_DASHBOARD_UI.settings.saving : SELLER_DASHBOARD_UI.settings.saveSettings}
                                         </button>
                                     </div>
                                 </section>
@@ -1254,17 +1302,17 @@ export function SellerDashboard(props: {
                                 <section className="admin-card">
                                     <div className="admin-card-head">
                                         <div>
-                                            <div className="admin-card-title">ℹ️ How Pricing Works</div>
-                                            <div className="admin-card-sub">Based on store mode + customer type</div>
+                                            <div className="admin-card-title">{SELLER_DASHBOARD_UI.settings.pricingWorksTitle}</div>
+                                            <div className="admin-card-sub">{SELLER_DASHBOARD_UI.settings.pricingWorksSubtitle}</div>
                                         </div>
                                     </div>
 
                                     <div className="text-secondary" style={{ lineHeight: 1.65 }}>
                                         <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
-                                            <li>Public store shows base price to everyone.</li>
-                                            <li>Private store shows price only to onboarded customer phones.</li>
-                                            <li>Onboarded CASH customers see base + Cash profit.</li>
-                                            <li>Onboarded BORROWER customers see base + Borrower profit.</li>
+                                            <li>{SELLER_DASHBOARD_UI.settings.pricingPublicTip}</li>
+                                            <li>{SELLER_DASHBOARD_UI.settings.pricingPrivateTip}</li>
+                                            <li>{SELLER_DASHBOARD_UI.settings.pricingCashTip}</li>
+                                            <li>{SELLER_DASHBOARD_UI.settings.pricingBorrowerTip}</li>
                                         </ul>
                                     </div>
                                 </section>
@@ -1275,7 +1323,7 @@ export function SellerDashboard(props: {
                     {activeSection === 'reports' && (
                         <div className="empty-state">
                             <div className="empty-state-icon">🛠️</div>
-                            <p className="empty-state-text">This section is not implemented yet.</p>
+                            <p className="empty-state-text">{SELLER_DASHBOARD_UI.reports.notImplemented}</p>
                         </div>
                     )}
                 </div>

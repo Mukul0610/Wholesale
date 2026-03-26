@@ -5,6 +5,9 @@ import { BrowseScreen, CartScreen, OrdersScreen, ProfileScreen } from './MainScr
 import { api } from '../api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
+import { API_ENDPOINTS, STORAGE_KEYS, UI_STRINGS, formatUiString } from '../constants';
+
+const BUYER_MAIN_UI = UI_STRINGS.main;
 
 vi.mock('react-native', async () => {
   const actual = await vi.importActual<any>('react-native-web');
@@ -85,22 +88,25 @@ describe('buyer MainScreens', () => {
     const { findByText, getByText } = render(<BrowseScreen navigation={navigation} />);
 
     await findByText('Rice');
-    fireEvent.click(getByText('🛒 Add to Cart'));
-    fireEvent.click(getByText('🛒 Add to Cart'));
+    fireEvent.click(getByText(BUYER_MAIN_UI.browse.addToCart));
+    fireEvent.click(getByText(BUYER_MAIN_UI.browse.addToCart));
 
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-        'cart',
+        STORAGE_KEYS.cart,
         JSON.stringify([{ product, quantity: 4 }]),
       );
-      expect(Alert.alert).toHaveBeenCalledWith('Added', 'Rice added to cart');
+      expect(Alert.alert).toHaveBeenCalledWith(
+        BUYER_MAIN_UI.browse.cartAddedTitle,
+        formatUiString(BUYER_MAIN_UI.browse.cartAddedTemplate, { name: 'Rice' }),
+      );
     });
 
     fireEvent.click(getByText('Rice'));
     expect(navigation.navigate).toHaveBeenCalledWith('ProductDetail', { product });
 
     fireEvent.click(getByText('🌾 Grains'));
-    fireEvent.click(getByText('All'));
+    fireEvent.click(getByText(BUYER_MAIN_UI.browse.allCategory));
 
     fireEvent.click(getByText('🛒'));
     expect(navigation.navigate).toHaveBeenCalledWith('Cart');
@@ -116,7 +122,7 @@ describe('buyer MainScreens', () => {
     render(<BrowseScreen navigation={navigation} />);
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Network error');
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, 'Network error');
     });
   });
 
@@ -129,8 +135,8 @@ describe('buyer MainScreens', () => {
 
     const { findByText, queryByText } = render(<BrowseScreen navigation={navigation} />);
 
-    await findByText('Out of stock');
-    expect(queryByText('🛒 Add to Cart')).toBeNull();
+    await findByText(BUYER_MAIN_UI.browse.outOfStock);
+    expect(queryByText(BUYER_MAIN_UI.browse.addToCart)).toBeNull();
   });
 
   it('handles cart checkout and order placement', async () => {
@@ -142,13 +148,13 @@ describe('buyer MainScreens', () => {
     const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
     await findByText('Rice');
 
-    fireEvent.click(getByText('Place Order'));
+    fireEvent.click(getByText(BUYER_MAIN_UI.cart.placeOrder));
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/api/orders', {
+      expect(api.post).toHaveBeenCalledWith(API_ENDPOINTS.resources.orders, {
         items: [{ productId: 'p1', quantity: 2 }],
       });
-      expect(AsyncStorage.removeItem).toHaveBeenCalledWith('cart');
+      expect(AsyncStorage.removeItem).toHaveBeenCalledWith(STORAGE_KEYS.cart);
       expect(navigation.navigate).toHaveBeenCalledWith('Orders');
     });
   });
@@ -165,10 +171,10 @@ describe('buyer MainScreens', () => {
     await findByText('Rice');
     await findByText('Dal');
 
-    fireEvent.click(getAllByText('+')[0]);
+    fireEvent.click(getAllByText(BUYER_MAIN_UI.cart.increment)[0]);
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-        'cart',
+        STORAGE_KEYS.cart,
         JSON.stringify([
           { product, quantity: 4 },
           { product: product2, quantity: 1 },
@@ -176,10 +182,10 @@ describe('buyer MainScreens', () => {
       );
     });
 
-    fireEvent.click(getAllByText('−')[0]);
+    fireEvent.click(getAllByText(BUYER_MAIN_UI.cart.decrement)[0]);
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-        'cart',
+        STORAGE_KEYS.cart,
         JSON.stringify([
           { product, quantity: 3 },
           { product: product2, quantity: 1 },
@@ -187,10 +193,10 @@ describe('buyer MainScreens', () => {
       );
     });
 
-    fireEvent.click(getAllByText('🗑️')[0]);
+    fireEvent.click(getAllByText(BUYER_MAIN_UI.cart.removeIcon)[0]);
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-        'cart',
+        STORAGE_KEYS.cart,
         JSON.stringify([{ product: product2, quantity: 1 }]),
       );
     });
@@ -205,15 +211,15 @@ describe('buyer MainScreens', () => {
     const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
     await findByText('Rice');
 
-    fireEvent.click(getByText('Place Order'));
+    fireEvent.click(getByText(BUYER_MAIN_UI.cart.placeOrder));
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Order failed');
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, 'Order failed');
     });
 
     (AsyncStorage.getItem as any).mockResolvedValueOnce(null);
     const empty = render(<CartScreen navigation={navigation} />);
-    await empty.findByText('Your cart is empty');
-    fireEvent.click(empty.getByText('Browse Products'));
+    await empty.findByText(BUYER_MAIN_UI.cart.emptyTitle);
+    fireEvent.click(empty.getByText(BUYER_MAIN_UI.cart.browseProducts));
     expect(navigation.navigate).toHaveBeenCalledWith('Browse');
   });
 
@@ -221,7 +227,7 @@ describe('buyer MainScreens', () => {
     const { findByText } = render(<OrdersScreen />);
 
     await findByText('PENDING');
-    await findByText('Rice × 2');
+    await findByText(formatUiString(BUYER_MAIN_UI.orders.itemQuantityTemplate, { name: 'Rice', quantity: 2 }));
   });
 
   it('shows user and logs out from profile', async () => {
@@ -232,10 +238,10 @@ describe('buyer MainScreens', () => {
     const { findByText, getByText } = render(<ProfileScreen navigation={navigation} />);
     await findByText('Buyer One');
 
-    fireEvent.click(getByText('Logout'));
+    fireEvent.click(getByText(BUYER_MAIN_UI.profile.logout));
 
     await waitFor(() => {
-      expect(AsyncStorage.multiRemove).toHaveBeenCalledWith(['token', 'user', 'cart']);
+      expect(AsyncStorage.multiRemove).toHaveBeenCalledWith([STORAGE_KEYS.token, STORAGE_KEYS.user, STORAGE_KEYS.cart]);
       expect(navigation.replace).toHaveBeenCalledWith('Login');
     });
   });

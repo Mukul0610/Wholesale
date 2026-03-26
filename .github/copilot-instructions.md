@@ -41,6 +41,13 @@ After every code change, run quality checks in each touched project before sendi
 - Import constants from these modules wherever needed and avoid repeating magic strings or values.
 - If a new constant is introduced during implementation, add it to the corresponding constants file in the same change.
 
+## Internationalization (i18n) Contract
+
+- Follow `.github/instructions/i18n.instructions.md` for all user-facing string work across web, buyer-app, and seller-app.
+- Treat user-facing text as translatable content and source it from each app constants entrypoint through `UI_STRINGS`.
+- Use template placeholders for runtime values and avoid direct string concatenation for user-facing messages.
+- Keep tests aligned with constants by asserting against `UI_STRINGS` values (including template output) instead of hardcoded literals.
+
 ## Enums and Interfaces Organization Contract
 
 - Keep enums and interfaces in dedicated type modules instead of defining them inline in feature files.

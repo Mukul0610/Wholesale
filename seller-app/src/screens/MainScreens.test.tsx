@@ -5,6 +5,9 @@ import { OrdersScreen, ProductsScreen, ProfileScreen } from './MainScreens';
 import { api } from '../api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
+import { API_ENDPOINTS, STORAGE_KEYS, UI_STRINGS } from '../constants';
+
+const SELLER_MAIN_UI = UI_STRINGS.main;
 
 vi.mock('react-native', async () => {
   const actual = await vi.importActual<any>('react-native-web');
@@ -74,10 +77,10 @@ describe('seller MainScreens', () => {
     const { findByText, getByText } = render(<ProductsScreen navigation={navigation} />);
 
     await findByText('Wheat');
-    fireEvent.click(getByText('+ Add'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.addButton));
 
     await waitFor(() => {
-      expect(getByText('📦 New Product')).toBeTruthy();
+      expect(getByText(SELLER_MAIN_UI.products.modalTitleNew)).toBeTruthy();
     });
   });
 
@@ -89,19 +92,19 @@ describe('seller MainScreens', () => {
     );
 
     await findByText('Wheat');
-    fireEvent.click(getByText('+ Add'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.addButton));
 
-    fireEvent.change(getByPlaceholderText('Product Name'), { target: { value: 'Rice' } });
-    fireEvent.change(getByPlaceholderText('Description'), { target: { value: 'Long grain' } });
-    fireEvent.change(getByPlaceholderText('Price (₹)'), { target: { value: '120' } });
-    fireEvent.change(getByPlaceholderText('Min Order'), { target: { value: '2' } });
-    fireEvent.change(getByPlaceholderText('Stock'), { target: { value: '20' } });
-    fireEvent.change(getByPlaceholderText('Unit (piece, kg...)'), { target: { value: 'kg' } });
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.productNamePlaceholder), { target: { value: 'Rice' } });
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.descriptionPlaceholder), { target: { value: 'Long grain' } });
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.pricePlaceholder), { target: { value: '120' } });
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.minOrderPlaceholder), { target: { value: '2' } });
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.stockPlaceholder), { target: { value: '20' } });
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.unitPlaceholder), { target: { value: 'kg' } });
     fireEvent.click(getByText('🌾 Grains'));
-    fireEvent.click(getByText('Create'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.createButton));
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/api/products', {
+      expect(api.post).toHaveBeenCalledWith(API_ENDPOINTS.resources.products, {
         name: 'Rice',
         description: 'Long grain',
         price: '120',
@@ -111,7 +114,7 @@ describe('seller MainScreens', () => {
         categoryId: 'c1',
         image: '',
       });
-      expect(Alert.alert).toHaveBeenCalledWith('Success', 'Product created');
+      expect(Alert.alert).toHaveBeenCalledWith(SELLER_MAIN_UI.products.successTitle, SELLER_MAIN_UI.products.productCreated);
     });
   });
 
@@ -123,13 +126,13 @@ describe('seller MainScreens', () => {
     );
 
     await findByText('Wheat');
-    fireEvent.click(getByText('+ Add'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.addButton));
 
-    fireEvent.change(getByPlaceholderText('Product Name'), { target: { value: 'Rice' } });
-    fireEvent.click(getByText('Create'));
+    fireEvent.change(getByPlaceholderText(SELLER_MAIN_UI.products.productNamePlaceholder), { target: { value: 'Rice' } });
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.createButton));
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Create failed');
+      expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, 'Create failed');
     });
   });
 
@@ -141,17 +144,17 @@ describe('seller MainScreens', () => {
     );
 
     await findByText('Wheat');
-    fireEvent.click(getByText('✏️ Edit'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.editButton));
 
     await waitFor(() => {
-      expect(getByText('✏️ Edit Product')).toBeTruthy();
+      expect(getByText(SELLER_MAIN_UI.products.modalTitleEdit)).toBeTruthy();
     });
 
     fireEvent.change(getByDisplayValue('Wheat'), { target: { value: 'Wheat Plus' } });
-    fireEvent.click(getByText('Save'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.saveButton));
 
     await waitFor(() => {
-      expect(api.put).toHaveBeenCalledWith('/api/products/p1', {
+      expect(api.put).toHaveBeenCalledWith(`${API_ENDPOINTS.resources.products}/p1`, {
         name: 'Wheat Plus',
         description: 'Fine wheat',
         price: '90',
@@ -161,15 +164,15 @@ describe('seller MainScreens', () => {
         categoryId: 'c1',
         image: '',
       });
-      expect(Alert.alert).toHaveBeenCalledWith('Success', 'Product updated');
+      expect(Alert.alert).toHaveBeenCalledWith(SELLER_MAIN_UI.products.successTitle, SELLER_MAIN_UI.products.productUpdated);
     });
   });
 
   it('deletes product after confirmation', async () => {
     (api.delete as any).mockResolvedValue({});
     (Alert.alert as any).mockImplementation((title: string, _msg: string, buttons?: any[]) => {
-      if (title === 'Delete') {
-        const del = buttons?.find((b: any) => b.text === 'Delete');
+      if (title === SELLER_MAIN_UI.products.deleteTitle) {
+        const del = buttons?.find((b: any) => b.text === SELLER_MAIN_UI.products.deleteAction);
         del?.onPress?.();
       }
     });
@@ -177,18 +180,18 @@ describe('seller MainScreens', () => {
     const { findByText, getByText } = render(<ProductsScreen navigation={navigation} />);
     await findByText('Wheat');
 
-    fireEvent.click(getByText('🗑️ Delete'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.deleteButton));
 
     await waitFor(() => {
-      expect(api.delete).toHaveBeenCalledWith('/api/products/p1');
+      expect(api.delete).toHaveBeenCalledWith(`${API_ENDPOINTS.resources.products}/p1`);
     });
   });
 
   it('updates order status after confirmation', async () => {
     (api.put as any).mockResolvedValue({});
     (Alert.alert as any).mockImplementation((title: string, _msg: string, buttons?: any[]) => {
-      if (title === 'Update') {
-        const yes = buttons?.find((b: any) => b.text === 'Yes');
+      if (title === SELLER_MAIN_UI.orders.updateTitle) {
+        const yes = buttons?.find((b: any) => b.text === SELLER_MAIN_UI.orders.yesAction);
         yes?.onPress?.();
       }
     });
@@ -196,10 +199,10 @@ describe('seller MainScreens', () => {
     const { findByText, getByText } = render(<OrdersScreen />);
     await findByText('PENDING');
 
-    fireEvent.click(getByText('✓ Confirm'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.orders.confirmAction));
 
     await waitFor(() => {
-      expect(api.put).toHaveBeenCalledWith('/api/orders/o1', { status: 'CONFIRMED' });
+      expect(api.put).toHaveBeenCalledWith(`${API_ENDPOINTS.resources.orders}/o1`, { status: 'CONFIRMED' });
     });
   });
 
@@ -209,17 +212,17 @@ describe('seller MainScreens', () => {
     });
     (api.put as any).mockResolvedValue({});
     (Alert.alert as any).mockImplementation((title: string, _msg: string, buttons?: any[]) => {
-      if (title === 'Update') {
-        const yes = buttons?.find((b: any) => b.text === 'Yes');
+      if (title === SELLER_MAIN_UI.orders.updateTitle) {
+        const yes = buttons?.find((b: any) => b.text === SELLER_MAIN_UI.orders.yesAction);
         yes?.onPress?.();
       }
     });
 
     const confirmed = render(<OrdersScreen />);
     await confirmed.findByText('CONFIRMED');
-    fireEvent.click(confirmed.getByText('🚚 Ship'));
+    fireEvent.click(confirmed.getByText(SELLER_MAIN_UI.orders.shipAction));
     await waitFor(() => {
-      expect(api.put).toHaveBeenCalledWith('/api/orders/o1', { status: 'SHIPPED' });
+      expect(api.put).toHaveBeenCalledWith(`${API_ENDPOINTS.resources.orders}/o1`, { status: 'SHIPPED' });
     });
 
     (api.get as any).mockResolvedValueOnce({
@@ -227,17 +230,17 @@ describe('seller MainScreens', () => {
     });
     const shipped = render(<OrdersScreen />);
     await shipped.findByText('SHIPPED');
-    fireEvent.click(shipped.getByText('✓ Delivered'));
+    fireEvent.click(shipped.getByText(SELLER_MAIN_UI.orders.deliveredAction));
     await waitFor(() => {
-      expect(api.put).toHaveBeenCalledWith('/api/orders/o1', { status: 'DELIVERED' });
+      expect(api.put).toHaveBeenCalledWith(`${API_ENDPOINTS.resources.orders}/o1`, { status: 'DELIVERED' });
     });
   });
 
   it('cancels order from pending state', async () => {
     (api.put as any).mockResolvedValue({});
     (Alert.alert as any).mockImplementation((title: string, _msg: string, buttons?: any[]) => {
-      if (title === 'Update') {
-        const yes = buttons?.find((b: any) => b.text === 'Yes');
+      if (title === SELLER_MAIN_UI.orders.updateTitle) {
+        const yes = buttons?.find((b: any) => b.text === SELLER_MAIN_UI.orders.yesAction);
         yes?.onPress?.();
       }
     });
@@ -245,10 +248,10 @@ describe('seller MainScreens', () => {
     const { findByText, getByText } = render(<OrdersScreen />);
     await findByText('PENDING');
 
-    fireEvent.click(getByText('✕ Cancel'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.orders.cancelOrderAction));
 
     await waitFor(() => {
-      expect(api.put).toHaveBeenCalledWith('/api/orders/o1', { status: 'CANCELLED' });
+      expect(api.put).toHaveBeenCalledWith(`${API_ENDPOINTS.resources.orders}/o1`, { status: 'CANCELLED' });
     });
   });
 
@@ -256,12 +259,12 @@ describe('seller MainScreens', () => {
     const { findByText, getByText } = render(<ProductsScreen navigation={navigation} />);
     await findByText('Wheat');
 
-    fireEvent.click(getByText('+ Add'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.addButton));
     await waitFor(() => {
-      expect(getByText('📦 New Product')).toBeTruthy();
+      expect(getByText(SELLER_MAIN_UI.products.modalTitleNew)).toBeTruthy();
     });
 
-    fireEvent.click(getByText('Cancel'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.products.cancelButton));
     await waitFor(() => {
       expect(api.post).not.toHaveBeenCalled();
       expect(api.put).not.toHaveBeenCalled();
@@ -276,10 +279,10 @@ describe('seller MainScreens', () => {
     const { findByText, getByText } = render(<ProfileScreen navigation={navigation} />);
 
     await findByText('Seller One');
-    fireEvent.click(getByText('Logout'));
+    fireEvent.click(getByText(SELLER_MAIN_UI.profile.logout));
 
     await waitFor(() => {
-      expect(AsyncStorage.multiRemove).toHaveBeenCalledWith(['token', 'user']);
+      expect(AsyncStorage.multiRemove).toHaveBeenCalledWith([STORAGE_KEYS.token, STORAGE_KEYS.user]);
       expect(navigation.replace).toHaveBeenCalledWith('Login');
     });
   });

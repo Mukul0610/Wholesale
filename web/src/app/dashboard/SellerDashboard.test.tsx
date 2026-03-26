@@ -2,6 +2,9 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SellerDashboard } from './SellerDashboard';
+import { ROUTES, UI_STRINGS } from '@/lib/constants';
+
+const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
 
 const push = vi.fn();
 let mockPathname = '/dashboard';
@@ -9,6 +12,15 @@ let mockPathname = '/dashboard';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
   usePathname: () => mockPathname,
+}));
+
+vi.mock('next/image', () => ({
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement> & { fill?: boolean }) => {
+    const { fill, alt, ...imgProps } = props;
+    void fill;
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img alt={alt ?? ''} {...imgProps} />;
+  },
 }));
 
 const baseProducts = [{
@@ -114,13 +126,13 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText('Total Products');
-    fireEvent.click(getByText('Switch to Buyer'));
+    await findByText(SELLER_DASHBOARD_UI.products.totalProducts);
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.switchToBuyer));
     await findByText('switch failed');
 
-    fireEvent.click(getByText('Logout'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.logout));
     await waitFor(() => expect(onLogout).toHaveBeenCalled());
-    expect(push).toHaveBeenCalledWith('/login');
+    expect(push).toHaveBeenCalledWith(ROUTES.login);
   });
 
   it('handles product list actions and edit route transition', async () => {
@@ -136,13 +148,13 @@ describe('SellerDashboard', () => {
     );
 
     await findByText('Prod 1');
-    fireEvent.click(getByText('+ Add Product'));
-    fireEvent.click(getByText('✏️ Edit'));
-    fireEvent.click(getByText('🗑️'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.addProduct));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.edit));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.deleteIcon));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/dashboard/products/new');
-      expect(push).toHaveBeenCalledWith('/dashboard/products/p1');
+      expect(push).toHaveBeenCalledWith(ROUTES.dashboardProductsNew);
+      expect(push).toHaveBeenCalledWith(`${ROUTES.dashboardProducts}/p1`);
     });
   });
 
@@ -158,13 +170,13 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Basic Information/i);
-    fireEvent.change(getByPlaceholderText('e.g. Heritage Leather Chelsea Boot'), { target: { value: 'New Product' } });
-    fireEvent.change(getByPlaceholderText('45.00'), { target: { value: '120' } });
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.products.basicInfoTitle));
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.productNamePlaceholder), { target: { value: 'New Product' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.basePricePlaceholder), { target: { value: '120' } });
 
-    fireEvent.click(getByText('Save & Publish'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard/products'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(ROUTES.dashboardProducts));
   });
 
   it('handles customers and settings flows', async () => {
@@ -180,13 +192,13 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Add New Customer/i);
-    fireEvent.click(getByText('Save Customer'));
-    await findByText('Customer name is required');
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.customers.addNewTitle));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
+    await findByText(SELLER_DASHBOARD_UI.customers.customerNameRequired);
 
-    fireEvent.change(getByPlaceholderText('e.g. Ravi Traders'), { target: { value: 'Cust A' } });
-    fireEvent.click(getByText('Save Customer'));
-    await findByText('Customer added!');
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), { target: { value: 'Cust A' } });
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
+    await findByText(SELLER_DASHBOARD_UI.customers.successAdded);
 
     mockPathname = '/dashboard/settings';
     rerender(
@@ -197,10 +209,10 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Store Settings/i);
-    fireEvent.click(getByText('PUBLIC'));
-    fireEvent.click(getByText('Save Settings'));
-    await findByText('Settings saved');
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.settings.storeSettings));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.publicMode));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.saveSettings));
+    await findByText(SELLER_DASHBOARD_UI.settings.successSaved);
   });
 
   it('renders reports section and supports switch-role success redirect', async () => {
@@ -216,9 +228,9 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText('This section is not implemented yet.');
-    fireEvent.click(getByText('Switch to Buyer'));
-    await waitFor(() => expect(window.location.href).toBe('/dashboard'));
+    await findByText(SELLER_DASHBOARD_UI.reports.notImplemented);
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.switchToBuyer));
+    await waitFor(() => expect(window.location.href).toBe(ROUTES.dashboard));
   });
 
   it('handles delete cancel branch and settings error branch', async () => {
@@ -236,7 +248,7 @@ describe('SellerDashboard', () => {
     );
 
     await findByText('Prod 1');
-    fireEvent.click(getByText('🗑️'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.deleteIcon));
     expect(fetchMock).not.toHaveBeenCalledWith('/api/products/p1', expect.objectContaining({ method: 'DELETE' }));
 
     mockPathname = '/dashboard/settings';
@@ -248,8 +260,8 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Store Settings/i);
-    fireEvent.click(getByText('Save Settings'));
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.settings.storeSettings));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.saveSettings));
     await findByText('settings failed');
   });
 
@@ -280,16 +292,16 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Basic Information/i);
-    fireEvent.change(getByPlaceholderText('e.g. Heritage Leather Chelsea Boot'), { target: { value: 'Draft Product' } });
-    fireEvent.change(getByPlaceholderText('45.00'), { target: { value: '150' } });
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.products.basicInfoTitle));
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.productNamePlaceholder), { target: { value: 'Draft Product' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.basePricePlaceholder), { target: { value: '150' } });
 
-    fireEvent.click(getByText('+ Add Article'));
-    await findByText('Available Sizes');
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.addArticle));
+    await findByText(SELLER_DASHBOARD_UI.products.variantSizesLabel);
 
-    const variantName = getByPlaceholderText('Classic Tan');
+    const variantName = getByPlaceholderText(SELLER_DASHBOARD_UI.products.variantNamePlaceholder);
     fireEvent.change(variantName, { target: { value: 'Tan' } });
-    fireEvent.click(getByText('+ Add Size'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.addSize));
     await findByText('EU 40 ×');
     fireEvent.click(getByText('EU 40 ×'));
 
@@ -297,11 +309,11 @@ describe('SellerDashboard', () => {
     const file = new File(['abc'], 'test.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    fireEvent.click(getByText('Save & Publish'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
     await findByText('upload failed');
 
-    fireEvent.click(getByText('Remove'));
-    await findByText('Add variants (articles) for colors/sizes.');
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.remove));
+    await findByText(SELLER_DASHBOARD_UI.products.emptyVariants);
   });
 
   it('covers customer empty-state, borrower toggle, photo upload, and reset/cancel actions', async () => {
@@ -331,22 +343,22 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText('No customers yet. Add your first customer above.');
-    fireEvent.click(getByText('BORROWER'));
+    await findByText(SELLER_DASHBOARD_UI.customers.emptyList);
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.borrower));
 
-    fireEvent.change(getByPlaceholderText('e.g. Ravi Traders'), { target: { value: 'Trader B' } });
-    fireEvent.change(getByPlaceholderText('e.g. +91 98xxxxxx'), { target: { value: '+911234567890' } });
-    fireEvent.change(getByPlaceholderText('City, Area'), { target: { value: 'Sector 1' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), { target: { value: 'Trader B' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), { target: { value: '+911234567890' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.addressPlaceholder), { target: { value: 'Sector 1' } });
 
     const uploadInput = container.querySelector('.customer-photo input[type="file"]') as HTMLInputElement;
     const photo = new File(['bin'], 'cust.png', { type: 'image/png' });
     fireEvent.change(uploadInput, { target: { files: [photo] } });
 
-    fireEvent.click(getByText('Save Customer'));
-    await findByText('Customer added!');
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
+    await findByText(SELLER_DASHBOARD_UI.customers.successAdded);
 
-    fireEvent.click(getByText('Reset'));
-    fireEvent.click(getByText('Cancel'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.reset));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.cancel));
   });
 
   it('covers customer save error and product delete error branches', async () => {
@@ -361,9 +373,9 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Add New Customer/i);
-    fireEvent.change(getByPlaceholderText('e.g. Ravi Traders'), { target: { value: 'Error Cust' } });
-    fireEvent.click(getByText('Save Customer'));
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.customers.addNewTitle));
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), { target: { value: 'Error Cust' } });
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
     await findByText('customer failed');
 
     mockPathname = '/dashboard/products';
@@ -386,8 +398,8 @@ describe('SellerDashboard', () => {
     );
 
     await findByText('Prod 1');
-    fireEvent.click(getByText('🗑️'));
-    await findByText('Failed to delete product');
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.deleteIcon));
+    await findByText(SELLER_DASHBOARD_UI.products.fallbackDeleteError);
   });
 
   it('covers variant image upload and variant payload mapping on save', async () => {
@@ -417,22 +429,22 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Basic Information/i);
-    fireEvent.change(getByPlaceholderText('e.g. Heritage Leather Chelsea Boot'), { target: { value: 'Variant Product' } });
-    fireEvent.change(getByPlaceholderText('45.00'), { target: { value: '210' } });
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.products.basicInfoTitle));
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.productNamePlaceholder), { target: { value: 'Variant Product' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.basePricePlaceholder), { target: { value: '210' } });
 
-    fireEvent.click(getByText('+ Add Article'));
-    await findByText('Available Sizes');
-    fireEvent.change(getByPlaceholderText('Classic Tan'), { target: { value: 'Blue' } });
-    fireEvent.click(getByText('+ Add Size'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.addArticle));
+    await findByText(SELLER_DASHBOARD_UI.products.variantSizesLabel);
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.variantNamePlaceholder), { target: { value: 'Blue' } });
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.addSize));
 
     const fileInputs = Array.from(container.querySelectorAll('input[type="file"]')) as HTMLInputElement[];
     const variantInput = fileInputs[fileInputs.length - 1];
     const variantFile = new File(['variant'], 'variant.png', { type: 'image/png' });
     fireEvent.change(variantInput, { target: { files: [variantFile] } });
 
-    fireEvent.click(getByText('Save & Publish'));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard/products'));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(ROUTES.dashboardProducts));
   });
 
   it('covers edit-mode save with existing image urls and non-uploaded variants', async () => {
@@ -465,8 +477,8 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(/Edit Product/i);
-    fireEvent.click(getByText('Save & Publish'));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard/products'));
+    await findByText(new RegExp(SELLER_DASHBOARD_UI.header.editProduct));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(ROUTES.dashboardProducts));
   });
 });

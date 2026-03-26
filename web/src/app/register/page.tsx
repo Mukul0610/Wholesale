@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_ENDPOINTS, ROLES, ROUTES } from '@/lib/constants';
+import { API_ENDPOINTS, ROLES, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
 import type { UserRole } from '@/lib/types';
+
+const REGISTER_UI = UI_STRINGS.auth.register;
+const AUTH_COMMON_UI = UI_STRINGS.auth.common;
 
 type RegisterForm = {
     name: string;
@@ -33,11 +36,11 @@ export default function RegisterPage() {
                 body: JSON.stringify({ phone: form.phone }),
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+            if (!res.ok) throw new Error(data.error || AUTH_COMMON_UI.fallbackSendOtpError);
             setOtpSent(true);
             if (data.otp) setDevOtp(String(data.otp));
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Failed to send OTP';
+            const message = err instanceof Error ? err.message : AUTH_COMMON_UI.fallbackSendOtpError;
             setError(message);
         } finally {
             setSendingOtp(false);
@@ -61,7 +64,7 @@ export default function RegisterPage() {
 
             router.push(ROUTES.dashboard);
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Registration failed';
+            const message = err instanceof Error ? err.message : REGISTER_UI.fallbackSubmitError;
             setError(message);
         } finally {
             setLoading(false);
@@ -72,15 +75,15 @@ export default function RegisterPage() {
         <div className="auth-container">
             <div className="auth-card fade-in" style={{ maxWidth: '520px' }}>
                 <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🏪</div>
-                    <h1 className="auth-title">Create Account</h1>
-                    <p className="auth-subtitle">Join the WholesaleHub marketplace</p>
+                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>{AUTH_COMMON_UI.storeIcon}</div>
+                    <h1 className="auth-title">{REGISTER_UI.title}</h1>
+                    <p className="auth-subtitle">{REGISTER_UI.subtitle}</p>
                 </div>
 
                 {error && <div className="alert alert-error">{error}</div>}
 
                 {devOtp && (
-                    <div className="alert alert-success">Dev OTP: {devOtp}</div>
+                    <div className="alert alert-success">{formatUiString(AUTH_COMMON_UI.devOtpTemplate, { otp: devOtp })}</div>
                 )}
 
                 <form onSubmit={handleSubmit}>
@@ -90,56 +93,56 @@ export default function RegisterPage() {
                             onClick={() => setForm({ ...form, role: ROLES.BUYER })}
                         >
                             <span className="role-icon">🛒</span>
-                            <span className="role-name">Buyer</span>
-                            <span className="role-desc">Purchase wholesale products</span>
+                            <span className="role-name">{REGISTER_UI.buyerRoleName}</span>
+                            <span className="role-desc">{REGISTER_UI.buyerRoleDescription}</span>
                         </div>
                         <div
                             className={`role-option ${form.role === ROLES.SELLER ? 'selected' : ''}`}
                             onClick={() => setForm({ ...form, role: ROLES.SELLER })}
                         >
                             <span className="role-icon">📦</span>
-                            <span className="role-name">Seller</span>
-                            <span className="role-desc">List products for sale</span>
+                            <span className="role-name">{REGISTER_UI.sellerRoleName}</span>
+                            <span className="role-desc">{REGISTER_UI.sellerRoleDescription}</span>
                         </div>
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label">Full Name</label>
-                        <input type="text" className="form-input" placeholder="John Doe"
+                        <label className="form-label">{REGISTER_UI.fullNameLabel}</label>
+                        <input type="text" className="form-input" placeholder={REGISTER_UI.fullNamePlaceholder}
                             value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label">Phone</label>
-                        <input type="tel" className="form-input" placeholder="+91 9876543210"
+                        <label className="form-label">{AUTH_COMMON_UI.phoneLabel}</label>
+                        <input type="tel" className="form-input" placeholder={AUTH_COMMON_UI.phonePlaceholder}
                             value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label">OTP</label>
-                        <input type="text" className="form-input" placeholder={otpSent ? 'Enter 6-digit OTP' : 'Send OTP first'}
+                        <label className="form-label">{AUTH_COMMON_UI.otpLabel}</label>
+                        <input type="text" className="form-input" placeholder={otpSent ? AUTH_COMMON_UI.otpPlaceholderReady : AUTH_COMMON_UI.otpPlaceholderWaiting}
                             value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} disabled={!otpSent} />
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
                         <button type="button" className="btn btn-secondary w-full" onClick={sendOtp} disabled={sendingOtp || loading}>
-                            {sendingOtp ? 'Sending…' : (otpSent ? 'Resend OTP' : 'Send OTP')}
+                            {sendingOtp ? AUTH_COMMON_UI.sendingOtp : (otpSent ? AUTH_COMMON_UI.resendOtp : AUTH_COMMON_UI.sendOtp)}
                         </button>
                         <button type="submit" className="btn btn-primary w-full" disabled={loading || !otpSent}>
-                            {loading ? 'Creating…' : 'Create Account'}
+                            {loading ? REGISTER_UI.submitting : REGISTER_UI.submit}
                         </button>
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label">Address (optional)</label>
-                        <input type="text" className="form-input" placeholder="Your business address"
+                        <label className="form-label">{REGISTER_UI.addressLabel}</label>
+                        <input type="text" className="form-input" placeholder={REGISTER_UI.addressPlaceholder}
                             value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
                     </div>
 
                 </form>
 
                 <p className="auth-link">
-                    Already have an account? <a href={ROUTES.login}>Sign in</a>
+                    {REGISTER_UI.loginPrompt} <a href={ROUTES.login}>{REGISTER_UI.loginAction}</a>
                 </p>
             </div>
         </div>

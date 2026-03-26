@@ -2,10 +2,22 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuyerDashboard } from './BuyerDashboard';
+import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
+
+const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
+}));
+
+vi.mock('next/image', () => ({
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement> & { fill?: boolean }) => {
+    const { fill, alt, ...imgProps } = props;
+    void fill;
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img alt={alt ?? ''} {...imgProps} />;
+  },
 }));
 
 describe('BuyerDashboard', () => {
@@ -56,18 +68,18 @@ describe('BuyerDashboard', () => {
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText('Browse Products');
-    fireEvent.change(getByPlaceholderText('Search products...'), { target: { value: 'Prod' } });
+    await findByText(BUYER_DASHBOARD_UI.products.title);
+    fireEvent.change(getByPlaceholderText(BUYER_DASHBOARD_UI.products.searchPlaceholder), { target: { value: 'Prod' } });
 
-    fireEvent.click(getByText('🛒 Add to Cart'));
-    await findByText('Prod 1 added to cart');
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.addToCart));
+    await findByText(formatUiString(BUYER_DASHBOARD_UI.messages.cartAddedTemplate, { name: 'Prod 1' }));
 
-    fireEvent.click(getByText(/🛒 Cart/));
-    await findByText(/Shopping Cart/i);
-    fireEvent.click(getByText('Place Order'));
+    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
+    await findByText(BUYER_DASHBOARD_UI.cart.title);
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.placeOrder));
 
-    await waitFor(() => expect(queryByText('Shopping Cart')).toBeNull());
-    await findByText('My Orders');
+    await waitFor(() => expect(queryByText(BUYER_DASHBOARD_UI.cart.title)).toBeNull());
+    await findByText(BUYER_DASHBOARD_UI.orders.title);
   });
 
   it('shows locked-price branch and supports role switch/logout', async () => {
@@ -122,12 +134,12 @@ describe('BuyerDashboard', () => {
     );
 
     await findByText('Locked Prod');
-    await findByText('Request Access');
+    await findByText(BUYER_DASHBOARD_UI.products.requestAccess);
 
-    fireEvent.click(getByText('Switch to Seller'));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.switchToSeller));
     await findByText('switch failed');
 
-    fireEvent.click(getByText('Logout'));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.logout));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/login'));
   });
 
@@ -155,11 +167,11 @@ describe('BuyerDashboard', () => {
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText('No products found');
-    fireEvent.click(getByText('Switch to Seller'));
+    await findByText(BUYER_DASHBOARD_UI.products.emptyTitle);
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.switchToSeller));
 
     await waitFor(() => {
-      expect(window.location.href).toBe('/dashboard');
+      expect(window.location.href).toBe(ROUTES.dashboard);
       expect(getByText('SELLER')).toBeTruthy();
     });
   });
@@ -202,25 +214,25 @@ describe('BuyerDashboard', () => {
     );
 
     await findByText('Prod 3');
-    fireEvent.click(getByText('🛒 Add to Cart'));
-    await findByText('Prod 3 added to cart');
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.addToCart));
+    await findByText(formatUiString(BUYER_DASHBOARD_UI.messages.cartAddedTemplate, { name: 'Prod 3' }));
 
-    fireEvent.click(getByText(/🛒 Cart/));
-    await findByText('🛒 Shopping Cart');
+    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
+    await findByText(BUYER_DASHBOARD_UI.cart.title);
 
-    fireEvent.click(getByText('+'));
-    fireEvent.click(getByText('−'));
-    fireEvent.click(getByText('−'));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.increment));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.decrement));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.decrement));
     await findByText('2');
 
-    fireEvent.click(getByText('Place Order'));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.placeOrder));
     await findByText('order failed');
 
-    fireEvent.click(getByText('🗑️'));
-    await findByText('Your cart is empty');
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.removeIcon));
+    await findByText(BUYER_DASHBOARD_UI.cart.emptyTitle);
 
-    fireEvent.click(getByText('✕'));
-    await waitFor(() => expect(queryByText('🛒 Shopping Cart')).toBeNull());
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.closeButton));
+    await waitFor(() => expect(queryByText(BUYER_DASHBOARD_UI.cart.title)).toBeNull());
   });
 
   it('renders populated orders table and locked-cart checkout warning', async () => {
@@ -263,14 +275,14 @@ describe('BuyerDashboard', () => {
     );
 
     await findByText('Locked');
-    fireEvent.click(getByText('Request Access'));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.requestAccess));
 
-    fireEvent.click(getByText(/🛒 Cart/));
-    await findByText('Your cart is empty');
+    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
+    await findByText(BUYER_DASHBOARD_UI.cart.emptyTitle);
 
-    fireEvent.click(getByText('📋 Orders'));
-    await findByText('Order ID');
-    await findByText('1 item(s)');
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.ordersTab));
+    await findByText(BUYER_DASHBOARD_UI.orders.tableOrderId);
+    await findByText(formatUiString(BUYER_DASHBOARD_UI.orders.itemsCountTemplate, { count: 1 }));
     await findByText('CONFIRMED');
   });
 });

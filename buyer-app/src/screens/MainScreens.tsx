@@ -2,9 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, RefreshControl, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
-import { API_ENDPOINTS, ROLES, STORAGE_KEYS } from '../constants';
+import { API_ENDPOINTS, STORAGE_KEYS, UI_STRINGS, formatUiString } from '../constants';
 import type { CartItem, Category, Order, Product } from '../types';
 import { colors, commonStyles, statusColor } from '../theme';
+
+const BUYER_MAIN_UI = UI_STRINGS.main;
 
 // ==== BROWSE PRODUCTS ====
 export function BrowseScreen({ navigation }: { navigation: any }) {
@@ -50,7 +52,10 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
         }
         setCart(updated);
         await AsyncStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(updated));
-        Alert.alert('Added', `${product.name} added to cart`);
+        Alert.alert(
+            BUYER_MAIN_UI.browse.cartAddedTitle,
+            formatUiString(BUYER_MAIN_UI.browse.cartAddedTemplate, { name: product.name }),
+        );
     };
 
     const onRefresh = async () => {
@@ -76,15 +81,19 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
                 <Text style={{ fontSize: 12, fontWeight: '400', color: colors.textMuted }}>/{item.unit}</Text>
             </Text>
             <View style={[commonStyles.spaceBetween, { marginTop: 8 }]}>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Min: {item.minOrder}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                    {formatUiString(BUYER_MAIN_UI.browse.minTemplate, { count: item.minOrder })}
+                </Text>
                 <Text style={{ color: item.stock > 0 ? colors.success : colors.danger, fontSize: 12 }}>
-                    {item.stock > 0 ? `Stock: ${item.stock}` : 'Out of stock'}
+                    {item.stock > 0
+                        ? formatUiString(BUYER_MAIN_UI.browse.stockTemplate, { count: item.stock })
+                        : BUYER_MAIN_UI.browse.outOfStock}
                 </Text>
             </View>
             {item.stock > 0 && (
                 <TouchableOpacity style={[commonStyles.btnPrimary, { marginTop: 10, paddingVertical: 10 }]}
                     onPress={() => addToCart(item)}>
-                    <Text style={[commonStyles.btnText, { fontSize: 13 }]}>🛒 Add to Cart</Text>
+                    <Text style={[commonStyles.btnText, { fontSize: 13 }]}>{BUYER_MAIN_UI.browse.addToCart}</Text>
                 </TouchableOpacity>
             )}
         </TouchableOpacity>
@@ -94,7 +103,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
         <View style={commonStyles.container}>
             <View style={{ padding: 16 }}>
                 <View style={commonStyles.spaceBetween}>
-                    <Text style={[commonStyles.title, { fontSize: 22 }]}>🛍️ Browse Products</Text>
+                    <Text style={[commonStyles.title, { fontSize: 22 }]}>{BUYER_MAIN_UI.browse.title}</Text>
                     <TouchableOpacity onPress={() => navigation.navigate('Cart')} style={commonStyles.row}>
                         <Text style={{ fontSize: 22 }}>🛒</Text>
                         {cart.length > 0 && (
@@ -104,7 +113,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
                         )}
                     </TouchableOpacity>
                 </View>
-                <TextInput style={[commonStyles.input, { marginTop: 12 }]} placeholder="🔍 Search products..."
+                <TextInput style={[commonStyles.input, { marginTop: 12 }]} placeholder={BUYER_MAIN_UI.browse.searchPlaceholder}
                     placeholderTextColor={colors.textMuted} value={search} onChangeText={setSearch} onSubmitEditing={fetchProducts} />
             </View>
 
@@ -115,7 +124,9 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
                         backgroundColor: selectedCat === '' ? 'rgba(108,92,231,0.2)' : colors.bgCard, borderWidth: 1,
                         borderColor: selectedCat === '' ? colors.accentPrimary : colors.border
                     }}>
-                    <Text style={{ color: selectedCat === '' ? colors.accentSecondary : colors.textSecondary, fontSize: 13 }}>All</Text>
+                    <Text style={{ color: selectedCat === '' ? colors.accentSecondary : colors.textSecondary, fontSize: 13 }}>
+                        {BUYER_MAIN_UI.browse.allCategory}
+                    </Text>
                 </TouchableOpacity>
                 {categories.map(cat => (
                     <TouchableOpacity key={cat.id} onPress={() => setSelectedCat(cat.id)}
@@ -137,7 +148,7 @@ export function BrowseScreen({ navigation }: { navigation: any }) {
                 ListEmptyComponent={
                     <View style={commonStyles.emptyState}>
                         <Text style={commonStyles.emptyIcon}>📦</Text>
-                        <Text style={commonStyles.emptyText}>No products found</Text>
+                        <Text style={commonStyles.emptyText}>{BUYER_MAIN_UI.browse.noProducts}</Text>
                     </View>
                 }
             />
@@ -189,26 +200,26 @@ export function CartScreen({ navigation }: { navigation: any }) {
             });
             await AsyncStorage.removeItem(STORAGE_KEYS.cart);
             setCart([]);
-            Alert.alert('Success', 'Order placed successfully!');
+            Alert.alert(BUYER_MAIN_UI.cart.successTitle, BUYER_MAIN_UI.cart.orderPlaced);
             navigation.navigate('Orders');
         } catch (err: any) {
-            Alert.alert('Error', err.message);
+            Alert.alert(UI_STRINGS.common.alertErrorTitle, err.message);
         }
     };
 
     return (
         <View style={commonStyles.container}>
             <View style={{ padding: 16 }}>
-                <Text style={[commonStyles.title, { fontSize: 22 }]}>🛒 Cart</Text>
+                <Text style={[commonStyles.title, { fontSize: 22 }]}>{BUYER_MAIN_UI.cart.title}</Text>
             </View>
 
             {cart.length === 0 ? (
                 <View style={commonStyles.emptyState}>
                     <Text style={commonStyles.emptyIcon}>🛒</Text>
-                    <Text style={commonStyles.emptyText}>Your cart is empty</Text>
+                    <Text style={commonStyles.emptyText}>{BUYER_MAIN_UI.cart.emptyTitle}</Text>
                     <TouchableOpacity style={[commonStyles.btnPrimary, { marginTop: 16 }]}
                         onPress={() => navigation.navigate('Browse')}>
-                        <Text style={commonStyles.btnText}>Browse Products</Text>
+                        <Text style={commonStyles.btnText}>{BUYER_MAIN_UI.cart.browseProducts}</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -228,12 +239,12 @@ export function CartScreen({ navigation }: { navigation: any }) {
                                 <View style={[commonStyles.row, { gap: 12, marginTop: 8 }]}>
                                     <TouchableOpacity onPress={() => updateQty(item.product.id, -1)}
                                         style={{ width: 30, height: 30, backgroundColor: colors.bgPrimary, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
-                                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>−</Text>
+                                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{BUYER_MAIN_UI.cart.decrement}</Text>
                                     </TouchableOpacity>
                                     <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{item.quantity}</Text>
                                     <TouchableOpacity onPress={() => updateQty(item.product.id, 1)}
                                         style={{ width: 30, height: 30, backgroundColor: colors.bgPrimary, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
-                                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>+</Text>
+                                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{BUYER_MAIN_UI.cart.increment}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -242,7 +253,7 @@ export function CartScreen({ navigation }: { navigation: any }) {
                                     ₹{(item.product.price * item.quantity).toLocaleString()}
                                 </Text>
                                 <TouchableOpacity onPress={() => remove(item.product.id)} style={{ marginTop: 8 }}>
-                                    <Text style={{ color: colors.danger }}>🗑️</Text>
+                                    <Text style={{ color: colors.danger }}>{BUYER_MAIN_UI.cart.removeIcon}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -250,13 +261,13 @@ export function CartScreen({ navigation }: { navigation: any }) {
 
                     <View style={[commonStyles.card, { marginTop: 12 }]}>
                         <View style={commonStyles.spaceBetween}>
-                            <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700' }}>Total</Text>
+                            <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700' }}>{BUYER_MAIN_UI.cart.totalLabel}</Text>
                             <Text style={{ color: colors.accentSecondary, fontSize: 22, fontWeight: '800' }}>
                                 ₹{total.toLocaleString()}
                             </Text>
                         </View>
                         <TouchableOpacity style={[commonStyles.btnPrimary, { marginTop: 16 }]} onPress={placeOrder}>
-                            <Text style={commonStyles.btnText}>Place Order</Text>
+                            <Text style={commonStyles.btnText}>{BUYER_MAIN_UI.cart.placeOrder}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -288,7 +299,7 @@ export function OrdersScreen() {
     return (
         <View style={commonStyles.container}>
             <View style={{ padding: 16 }}>
-                <Text style={[commonStyles.title, { fontSize: 22 }]}>📋 My Orders</Text>
+                <Text style={[commonStyles.title, { fontSize: 22 }]}>{BUYER_MAIN_UI.orders.title}</Text>
             </View>
 
             <FlatList data={orders} keyExtractor={item => item.id}
@@ -297,7 +308,7 @@ export function OrdersScreen() {
                 ListEmptyComponent={
                     <View style={commonStyles.emptyState}>
                         <Text style={commonStyles.emptyIcon}>📋</Text>
-                        <Text style={commonStyles.emptyText}>No orders yet</Text>
+                        <Text style={commonStyles.emptyText}>{BUYER_MAIN_UI.orders.emptyTitle}</Text>
                     </View>
                 }
                 renderItem={({ item: order }) => {
@@ -315,7 +326,7 @@ export function OrdersScreen() {
                             <View style={{ marginTop: 12 }}>
                                 {order.items.map(item => (
                                     <Text key={item.id} style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 4 }}>
-                                        {item.product.name} × {item.quantity}
+                                        {formatUiString(BUYER_MAIN_UI.orders.itemQuantityTemplate, { name: item.product.name, quantity: item.quantity })}
                                     </Text>
                                 ))}
                             </View>
@@ -356,17 +367,17 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                         width: 80, height: 80, borderRadius: 40, backgroundColor: colors.accentPrimary,
                         alignItems: 'center', justifyContent: 'center', marginBottom: 16
                     }}>
-                        <Text style={{ fontSize: 32, color: '#fff' }}>🛒</Text>
+                        <Text style={{ fontSize: 32, color: '#fff' }}>{BUYER_MAIN_UI.profile.avatarIcon}</Text>
                     </View>
-                    <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || 'User'}</Text>
+                    <Text style={[commonStyles.title, { textAlign: 'center' }]}>{user?.name || BUYER_MAIN_UI.profile.fallbackName}</Text>
                     <Text style={commonStyles.subtitle}>{user?.email}</Text>
                     <View style={{ backgroundColor: 'rgba(0,184,148,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 }}>
-                        <Text style={{ color: colors.success, fontWeight: '600', fontSize: 12 }}>{ROLES.BUYER}</Text>
+                        <Text style={{ color: colors.success, fontWeight: '600', fontSize: 12 }}>{BUYER_MAIN_UI.profile.roleBadge}</Text>
                     </View>
                 </View>
 
                 <TouchableOpacity style={[commonStyles.btnSecondary, { marginBottom: 12 }]} onPress={handleLogout}>
-                    <Text style={[commonStyles.btnTextSecondary, { color: colors.danger }]}>Logout</Text>
+                    <Text style={[commonStyles.btnTextSecondary, { color: colors.danger }]}>{BUYER_MAIN_UI.profile.logout}</Text>
                 </TouchableOpacity>
             </View>
         </View>

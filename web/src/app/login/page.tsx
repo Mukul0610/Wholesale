@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
+import { API_ENDPOINTS, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
+
+const LOGIN_UI = UI_STRINGS.auth.login;
+const AUTH_COMMON_UI = UI_STRINGS.auth.common;
 
 export default function LoginPage() {
     const router = useRouter();
@@ -25,11 +28,11 @@ export default function LoginPage() {
                 body: JSON.stringify({ phone }),
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+            if (!res.ok) throw new Error(data.error || AUTH_COMMON_UI.fallbackSendOtpError);
             setOtpSent(true);
             if (data.otp) setDevOtp(String(data.otp));
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Failed to send OTP';
+            const message = err instanceof Error ? err.message : AUTH_COMMON_UI.fallbackSendOtpError;
             setError(message);
         } finally {
             setSendingOtp(false);
@@ -53,7 +56,7 @@ export default function LoginPage() {
 
             router.push(ROUTES.dashboard);
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Login failed';
+            const message = err instanceof Error ? err.message : LOGIN_UI.fallbackSubmitError;
             setError(message);
         } finally {
             setLoading(false);
@@ -64,24 +67,24 @@ export default function LoginPage() {
         <div className="auth-container">
             <div className="auth-card fade-in">
                 <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🏪</div>
-                    <h1 className="auth-title">Welcome back</h1>
-                    <p className="auth-subtitle">Sign in with your phone number</p>
+                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>{AUTH_COMMON_UI.storeIcon}</div>
+                    <h1 className="auth-title">{LOGIN_UI.title}</h1>
+                    <p className="auth-subtitle">{LOGIN_UI.subtitle}</p>
                 </div>
 
                 {error && <div className="alert alert-error">{error}</div>}
 
                 {devOtp && (
-                    <div className="alert alert-success">Dev OTP: {devOtp}</div>
+                    <div className="alert alert-success">{formatUiString(AUTH_COMMON_UI.devOtpTemplate, { otp: devOtp })}</div>
                 )}
 
                 <form onSubmit={handleSubmit}>
                     <div className="form-group">
-                        <label className="form-label">Phone</label>
+                        <label className="form-label">{AUTH_COMMON_UI.phoneLabel}</label>
                         <input
                             type="tel"
                             className="form-input"
-                            placeholder="+91 9876543210"
+                            placeholder={AUTH_COMMON_UI.phonePlaceholder}
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                             required
@@ -89,11 +92,11 @@ export default function LoginPage() {
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label">OTP</label>
+                        <label className="form-label">{AUTH_COMMON_UI.otpLabel}</label>
                         <input
                             type="text"
                             className="form-input"
-                            placeholder={otpSent ? 'Enter 6-digit OTP' : 'Send OTP first'}
+                            placeholder={otpSent ? AUTH_COMMON_UI.otpPlaceholderReady : AUTH_COMMON_UI.otpPlaceholderWaiting}
                             value={otp}
                             onChange={(e) => setOtp(e.target.value)}
                             disabled={!otpSent}
@@ -102,16 +105,16 @@ export default function LoginPage() {
 
                     <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
                         <button type="button" className="btn btn-secondary w-full" onClick={sendOtp} disabled={sendingOtp || loading}>
-                            {sendingOtp ? 'Sending…' : (otpSent ? 'Resend OTP' : 'Send OTP')}
+                            {sendingOtp ? AUTH_COMMON_UI.sendingOtp : (otpSent ? AUTH_COMMON_UI.resendOtp : AUTH_COMMON_UI.sendOtp)}
                         </button>
                         <button type="submit" className="btn btn-primary w-full" disabled={loading || !otpSent}>
-                            {loading ? 'Signing in…' : 'Sign In'}
+                            {loading ? LOGIN_UI.submitting : LOGIN_UI.submit}
                         </button>
                     </div>
                 </form>
 
                 <p className="auth-link">
-                    Don&apos;t have an account? <a href={ROUTES.register}>Create one</a>
+                    {LOGIN_UI.registerPrompt} <a href={ROUTES.register}>{LOGIN_UI.registerAction}</a>
                 </p>
             </div>
         </div>
