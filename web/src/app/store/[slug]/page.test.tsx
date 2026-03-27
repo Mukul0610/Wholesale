@@ -1,0 +1,232 @@
+import { render, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { UI_STRINGS } from '@/lib/constants';
+
+const useParams = vi.fn();
+const useSearchParams = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useParams: () => useParams(),
+  useSearchParams: () => useSearchParams(),
+}));
+
+describe('store/[slug] page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('calls store API with token and renders locked/unlocked prices', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: (key: string) => (key === 'token' ? 't1' : null) });
+
+    const fetchMock = vi.fn(async (_url: string) => ({
+      ok: true,
+      json: async () => ({
+        store: {
+          sellerId: 's1',
+          sellerName: 'Seller',
+          slug: 'new-rai',
+          displayName: 'New Rai',
+          description: null,
+          logoUrl: null,
+          bannerUrl: null,
+          storePublic: false,
+        },
+        products: [
+          {
+            id: 'p1',
+            name: 'P1',
+            unit: 'piece',
+            price: 10,
+            priceVisible: true,
+          },
+          {
+            id: 'p2',
+            name: 'P2',
+            unit: 'piece',
+            price: 0,
+            priceVisible: false,
+          },
+        ],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByText } = render(<StorefrontPage />);
+
+    await findByText('P1');
+    await findByText('P2');
+    await findByText(UI_STRINGS.storefront.lockedPrice);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/stores/new-rai?token=t1');
+    });
+  });
+
+  it('shows storeNotFound when slug is missing', async () => {
+    useParams.mockReturnValue({});
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByText } = render(<StorefrontPage />);
+
+    await findByText(UI_STRINGS.storefront.storeNotFound);
+    await waitFor(() => expect(fetchMock).not.toHaveBeenCalled());
+  });
+
+  it('renders API error message when fetch response is not ok', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      json: async () => ({ error: 'load failed' }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByText } = render(<StorefrontPage />);
+
+    await findByText('load failed');
+  });
+
+  it('renders fallback error when response body is invalid', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByText } = render(<StorefrontPage />);
+
+    await findByText(UI_STRINGS.storefront.fallbackLoadError);
+  });
+
+  it('renders store description and visible price template', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        store: {
+          sellerId: 's1',
+          sellerName: 'Seller',
+          slug: 'new-rai',
+          displayName: null,
+          description: 'desc',
+          logoUrl: null,
+          bannerUrl: null,
+          storePublic: false,
+        },
+        products: [{ id: 'p1', name: 'P1', unit: 'piece', price: 10, priceVisible: true }],
+      }),
+    })));
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByText } = render(<StorefrontPage />);
+
+    await findByText('desc');
+    await findByText(/10/);
+  });
+
+  it('renders fallback error when fetch throws', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    const fetchMock = vi.fn(async () => {
+      throw new Error('network');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByText } = render(<StorefrontPage />);
+
+    await findByText(UI_STRINGS.storefront.fallbackLoadError);
+  });
+
+  it('renders product image from images fallback and icon fallback', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        store: {
+          sellerId: 's1',
+          sellerName: 'Seller',
+          slug: 'new-rai',
+          displayName: 'New Rai',
+          description: null,
+          logoUrl: null,
+          bannerUrl: null,
+          storePublic: true,
+        },
+        products: [
+          {
+            id: 'p1',
+            name: 'Gallery Product',
+            unit: 'piece',
+            price: 10,
+            priceVisible: true,
+            image: '',
+            images: ['/gallery.png'],
+            category: { id: 'c1', name: 'Cat', icon: '🥾' },
+          },
+          {
+            id: 'p2',
+            name: 'Icon Product',
+            unit: 'piece',
+            price: 10,
+            priceVisible: true,
+            image: null,
+            images: [],
+            category: { id: 'c2', name: 'Cat 2', icon: '🥾' },
+          },
+        ],
+      }),
+    })));
+
+    const { default: StorefrontPage } = await import('./page');
+    const { findByAltText, findByText } = render(<StorefrontPage />);
+
+    await findByAltText('Gallery Product');
+    await findByText('🥾');
+  });
+
+  it('omits token query when token is whitespace', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: (key: string) => (key === 'token' ? '   ' : null) });
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        store: {
+          sellerId: 's1',
+          sellerName: 'Seller',
+          slug: 'new-rai',
+          displayName: 'New Rai',
+          description: null,
+          logoUrl: null,
+          bannerUrl: null,
+          storePublic: true,
+        },
+        products: [],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { default: StorefrontPage } = await import('./page');
+    render(<StorefrontPage />);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/stores/new-rai');
+    });
+  });
+});

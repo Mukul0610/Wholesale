@@ -1,16 +1,12 @@
-import { CUSTOMER_TYPES, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
-import type { Category, Customer, Order, Product } from '@/lib/types';
+import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
+import type { Category, Customer, Order, Product, StoreAccessLink } from '@/lib/types';
+import { SellerCustomerOnboardingSection } from './SellerCustomerOnboardingSection';
+import { SellerSettingsSection, type StoreProfileForm } from './SellerSettingsSection';
 
 const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
 
 type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
 type ProductView = 'list' | 'edit';
-
-type ProductForm = {
-    name: string;
-    price: string;
-    categoryId: string;
-};
 
 type ContentProps = {
     section: SellerSection;
@@ -21,20 +17,32 @@ type ContentProps = {
     categories: Category[];
     message: { type: 'error' | 'success' | ''; text: string };
     switchingRole: boolean;
-    savingProduct: boolean;
     savingCustomer: boolean;
     savingSettings: boolean;
     storePublic: boolean;
-    productForm: ProductForm;
-    onSetProductForm: (updater: (prev: ProductForm) => ProductForm) => void;
     customerName: string;
+    customerPhone: string;
+    customerAddress: string;
+    customerPhotoUrl: string;
+    customerType: 'CASH' | 'BORROWER';
+    uploadingCustomerPhoto: boolean;
     onSetCustomerName: (value: string) => void;
+    onSetCustomerPhone: (value: string) => void;
+    onSetCustomerAddress: (value: string) => void;
     onSetCustomerType: (value: 'CASH' | 'BORROWER') => void;
+    onCustomerPhotoSelected: (files: FileList | null) => void;
     onSetStorePublic: (value: boolean) => void;
+    storeProfileForm: StoreProfileForm;
+    accessLinks: StoreAccessLink[];
+    savingStoreProfile: boolean;
+    creatingAccessLink: boolean;
+    onSetStoreProfileForm: (updater: (prev: StoreProfileForm) => StoreProfileForm) => void;
+    onSaveStoreProfile: () => void;
+    onCreateAccessLink: () => void;
+    onRevokeAccessLink: (token: string) => void;
     onNavigate: (route: string) => void;
     onSwitchRole: () => void;
     onLogout: () => void;
-    onSaveProduct: () => void;
     onDeleteProduct: (id: string) => void;
     onSaveCustomer: () => void;
     onSaveSettings: () => void;
@@ -72,13 +80,42 @@ function DashboardSection(props: ContentProps): React.JSX.Element {
     );
 }
 
+function getProductPreviewImage(product: Product): string | null {
+    if (typeof product.image === 'string' && product.image.trim().length > 0) {
+        return product.image;
+    }
+
+    if (Array.isArray(product.images) && product.images.length > 0) {
+        const first = product.images[0];
+        if (typeof first === 'string' && first.trim().length > 0) {
+            return first;
+        }
+    }
+
+    return null;
+}
+
 function ProductListSection(props: ContentProps): React.JSX.Element {
     if (props.products.length === 0) return <p>{SELLER_DASHBOARD_UI.products.emptyList}</p>;
 
     return (
         <div className="product-grid" style={{ marginTop: '1rem' }}>
-            {props.products.map((product) => (
+            {props.products.map((product) => {
+                const previewImage = getProductPreviewImage(product);
+
+                return (
                 <div key={product.id} className="product-card">
+                    {previewImage ? (
+                        <div className="product-card-image" style={{ padding: 0, overflow: 'hidden' }}>
+                            <img
+                                src={previewImage}
+                                alt={product.name}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                        </div>
+                    ) : (
+                        <div className="product-card-image">{product.category?.icon || '📦'}</div>
+                    )}
                     <div className="product-card-body">
                         <div className="product-card-name">{product.name}</div>
                         <div className="product-card-price">
@@ -93,54 +130,8 @@ function ProductListSection(props: ContentProps): React.JSX.Element {
                         </div>
                     </div>
                 </div>
-            ))}
-        </div>
-    );
-}
-
-function ProductEditSection(props: ContentProps): React.JSX.Element {
-    return (
-        <div className="card" style={{ padding: '1rem' }}>
-            <h2>{SELLER_DASHBOARD_UI.products.basicInfoTitle}</h2>
-            <div className="form-group">
-                <label className="form-label">{SELLER_DASHBOARD_UI.products.productNameLabel}</label>
-                <input
-                    className="form-input"
-                    placeholder={SELLER_DASHBOARD_UI.products.productNamePlaceholder}
-                    value={props.productForm.name}
-                    onChange={(e) => props.onSetProductForm((prev) => ({ ...prev, name: e.target.value }))}
-                />
-            </div>
-            <div className="form-group">
-                <label className="form-label">{SELLER_DASHBOARD_UI.products.basePriceLabel}</label>
-                <input
-                    className="form-input"
-                    placeholder={SELLER_DASHBOARD_UI.products.basePricePlaceholder}
-                    value={props.productForm.price}
-                    onChange={(e) => props.onSetProductForm((prev) => ({ ...prev, price: e.target.value }))}
-                />
-            </div>
-            <div className="form-group">
-                <label className="form-label">{SELLER_DASHBOARD_UI.products.categoryLabel}</label>
-                <select
-                    className="form-select"
-                    value={props.productForm.categoryId}
-                    onChange={(e) => props.onSetProductForm((prev) => ({ ...prev, categoryId: e.target.value }))}
-                >
-                    <option value="">{SELLER_DASHBOARD_UI.products.selectCategory}</option>
-                    {props.categories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                </select>
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboardProducts)}>{SELLER_DASHBOARD_UI.products.discard}</button>
-                <button className="btn btn-primary" onClick={props.onSaveProduct} disabled={props.savingProduct}>
-                    {props.savingProduct
-                        ? SELLER_DASHBOARD_UI.products.uploading
-                        : SELLER_DASHBOARD_UI.products.saveAndPublish}
-                </button>
-            </div>
+                );
+            })}
         </div>
     );
 }
@@ -176,44 +167,41 @@ function OrdersSection(props: ContentProps): React.JSX.Element {
 
 function CustomersSection(props: ContentProps): React.JSX.Element {
     return (
-        <div className="card" style={{ padding: '1rem' }}>
-            <h2>{SELLER_DASHBOARD_UI.customers.addNewTitle}</h2>
-            <div className="form-group">
-                <label className="form-label">{SELLER_DASHBOARD_UI.customers.customerTypeLabel}</label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button className="btn btn-secondary" onClick={() => props.onSetCustomerType(CUSTOMER_TYPES.CASH)}>{SELLER_DASHBOARD_UI.customers.cash}</button>
-                    <button className="btn btn-secondary" onClick={() => props.onSetCustomerType(CUSTOMER_TYPES.BORROWER)}>{SELLER_DASHBOARD_UI.customers.borrower}</button>
-                </div>
-            </div>
-            <div className="form-group">
-                <label className="form-label">{SELLER_DASHBOARD_UI.customers.customerNameLabel}</label>
-                <input className="form-input" placeholder={SELLER_DASHBOARD_UI.customers.namePlaceholder} value={props.customerName} onChange={(e) => props.onSetCustomerName(e.target.value)} />
-            </div>
-            <button className="btn btn-primary" onClick={props.onSaveCustomer} disabled={props.savingCustomer}>{props.savingCustomer ? SELLER_DASHBOARD_UI.settings.saving : SELLER_DASHBOARD_UI.customers.saveCustomer}</button>
-            <div style={{ marginTop: '1rem' }}>{props.customers.length === 0 ? SELLER_DASHBOARD_UI.customers.emptyList : formatUiString(SELLER_DASHBOARD_UI.customers.totalTemplate, { count: props.customers.length })}</div>
-        </div>
+        <SellerCustomerOnboardingSection
+            customerName={props.customerName}
+            customerPhone={props.customerPhone}
+            customerAddress={props.customerAddress}
+            customerType={props.customerType}
+            customerPhotoUrl={props.customerPhotoUrl}
+            uploadingCustomerPhoto={props.uploadingCustomerPhoto}
+            savingCustomer={props.savingCustomer}
+            customersCount={props.customers.length}
+            onSetCustomerName={props.onSetCustomerName}
+            onSetCustomerPhone={props.onSetCustomerPhone}
+            onSetCustomerAddress={props.onSetCustomerAddress}
+            onSetCustomerType={props.onSetCustomerType}
+            onCustomerPhotoSelected={props.onCustomerPhotoSelected}
+            onSaveCustomer={props.onSaveCustomer}
+        />
     );
 }
 
 function SettingsSection(props: ContentProps): React.JSX.Element {
     return (
-        <div className="card" style={{ padding: '1rem' }}>
-            <h2>{SELLER_DASHBOARD_UI.settings.storeSettings}</h2>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button className="btn btn-secondary" onClick={() => props.onSetStorePublic(false)}>{SELLER_DASHBOARD_UI.settings.privateMode}</button>
-                <button className="btn btn-secondary" onClick={() => props.onSetStorePublic(true)}>{SELLER_DASHBOARD_UI.settings.publicMode}</button>
-            </div>
-            <button
-                className="btn btn-primary"
-                style={{ marginTop: '0.75rem' }}
-                onClick={props.onSaveSettings}
-                disabled={props.savingSettings}
-            >
-                {props.savingSettings
-                    ? SELLER_DASHBOARD_UI.settings.saving
-                    : SELLER_DASHBOARD_UI.settings.saveSettings}
-            </button>
-        </div>
+        <SellerSettingsSection
+            storePublic={props.storePublic}
+            savingSettings={props.savingSettings}
+            onSetStorePublic={props.onSetStorePublic}
+            onSaveSettings={props.onSaveSettings}
+            storeProfileForm={props.storeProfileForm}
+            accessLinks={props.accessLinks}
+            savingStoreProfile={props.savingStoreProfile}
+            creatingAccessLink={props.creatingAccessLink}
+            onSetStoreProfileForm={props.onSetStoreProfileForm}
+            onSaveStoreProfile={props.onSaveStoreProfile}
+            onCreateAccessLink={props.onCreateAccessLink}
+            onRevokeAccessLink={props.onRevokeAccessLink}
+        />
     );
 }
 
@@ -227,10 +215,6 @@ function renderSection(props: ContentProps): React.JSX.Element {
                 <ProductListSection {...props} />
             </div>
         );
-    }
-
-    if (props.section === 'products' && props.productView === 'edit') {
-        return <ProductEditSection {...props} />;
     }
 
     if (props.section === 'orders') return <OrdersSection {...props} />;

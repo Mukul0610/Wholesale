@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BuyerNavbar,
   BuyerOrdersSection,
-  BuyerProductsSection,
+  BuyerStoresSection,
   getRedirectPathAfterLogout,
 } from './buyerDashboardSections';
 import { ROUTES, UI_STRINGS } from '@/lib/constants';
@@ -23,139 +23,91 @@ vi.mock('next/image', () => ({
 describe('buyerDashboardSections', () => {
   it('renders navbar and triggers all navigation actions', () => {
     const onTabChange = vi.fn();
-    const onOpenCart = vi.fn();
     const onSwitchRole = vi.fn();
     const onLogout = vi.fn();
 
     const { getByText } = render(
       <BuyerNavbar
-        activeTab="products"
-        cartCount={2}
+        activeTab="stores"
         user={{ userId: 'u1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }}
         switchingRole={false}
         onTabChange={onTabChange}
-        onOpenCart={onOpenCart}
         onSwitchRole={onSwitchRole}
         onLogout={onLogout}
       />,
     );
 
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.browseTab));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.storesTab));
     fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.ordersTab));
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.cartButton));
     fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.switchToSeller));
     fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.logout));
 
-    expect(onTabChange).toHaveBeenCalledWith('products');
+    expect(onTabChange).toHaveBeenCalledWith('stores');
     expect(onTabChange).toHaveBeenCalledWith('orders');
-    expect(onOpenCart).toHaveBeenCalled();
     expect(onSwitchRole).toHaveBeenCalled();
     expect(onLogout).toHaveBeenCalled();
   });
 
-  it('renders product section empty state', () => {
+  it('renders store section empty state', () => {
     const { getByText } = render(
-      <BuyerProductsSection
-        categories={[]}
-        products={[]}
-        search=""
-        selectedCategory=""
-        onSearchChange={vi.fn()}
-        onCategoryChange={vi.fn()}
-        onAddToCart={vi.fn()}
+      <BuyerStoresSection
+        stores={[]}
+        onOpenStore={vi.fn()}
       />,
     );
 
-    expect(getByText(BUYER_DASHBOARD_UI.products.emptyTitle)).toBeTruthy();
+    expect(getByText(BUYER_DASHBOARD_UI.stores.emptyTitle)).toBeTruthy();
   });
 
-  it('renders product cards and handles filter/add actions', () => {
-    const onSearchChange = vi.fn();
-    const onCategoryChange = vi.fn();
-    const onAddToCart = vi.fn();
+  it('renders store cards and opens storefront', () => {
+    const onOpenStore = vi.fn();
 
-    const { getByPlaceholderText, getByText } = render(
-      <BuyerProductsSection
-        categories={[{ id: 'c1', name: 'Cat', icon: '📦' }]}
-        products={[
+    const { getByText } = render(
+      <BuyerStoresSection
+        stores={[
           {
-            id: 'p1',
-            name: 'Prod 1',
-            description: 'd',
-            price: 100,
-            priceVisible: true,
-            minOrder: 2,
-            unit: 'piece',
-            stock: 5,
-            image: null,
-            category: { id: 'c1', name: 'Cat', icon: '📦' },
-            seller: { id: 's1', name: 'Seller' },
-          },
-          {
-            id: 'p2',
-            name: 'Locked',
-            description: 'd',
-            price: 100,
-            priceVisible: false,
-            minOrder: 1,
-            unit: 'piece',
-            stock: 5,
-            image: null,
-            category: { id: 'c1', name: 'Cat', icon: '📦' },
-            seller: { id: 's1', name: 'Seller' },
+            sellerId: 's1',
+            sellerName: 'Seller One',
+            slug: 'seller-one',
+            displayName: 'Seller One Store',
+            description: 'Quality products',
+            logoUrl: null,
+            bannerUrl: null,
+            productsCount: 8,
           },
         ]}
-        search=""
-        selectedCategory=""
-        onSearchChange={onSearchChange}
-        onCategoryChange={onCategoryChange}
-        onAddToCart={onAddToCart}
+        onOpenStore={onOpenStore}
       />,
     );
 
-    fireEvent.change(getByPlaceholderText(BUYER_DASHBOARD_UI.products.searchPlaceholder), {
-      target: { value: 'rice' },
-    });
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.allCategory));
-    fireEvent.click(getByText('📦 Cat'));
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.addToCart));
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.stores.openStore));
 
-    expect(onSearchChange).toHaveBeenCalledWith('rice');
-    expect(onCategoryChange).toHaveBeenCalledWith('');
-    expect(onCategoryChange).toHaveBeenCalledWith('c1');
-    expect(onAddToCart).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }));
-    expect(getByText(BUYER_DASHBOARD_UI.products.requestAccess).hasAttribute('disabled')).toBe(true);
+    expect(getByText('Seller One Store')).toBeTruthy();
+    expect(getByText('@seller-one')).toBeTruthy();
+    expect(getByText('8 product(s)')).toBeTruthy();
+    expect(onOpenStore).toHaveBeenCalledWith('seller-one');
   });
 
-  it('renders product image branch and out-of-stock CTA branch', () => {
-    const { getByText, getByAltText } = render(
-      <BuyerProductsSection
-        categories={[]}
-        products={[
+  it('renders store logo and fallback description', () => {
+    const { getByAltText } = render(
+      <BuyerStoresSection
+        stores={[
           {
-            id: 'p3',
-            name: 'With Image',
-            description: 'd',
-            price: 10,
-            priceVisible: true,
-            minOrder: 1,
-            unit: 'piece',
-            stock: 0,
-            image: '/x.png',
-            category: { id: 'c1', name: 'Cat', icon: '📦' },
-            seller: { id: 's1', name: 'Seller' },
+            sellerId: 's2',
+            sellerName: 'Seller Two',
+            slug: 'seller-two',
+            displayName: null,
+            description: null,
+            logoUrl: '/logo.png',
+            bannerUrl: null,
+            productsCount: 2,
           },
         ]}
-        search=""
-        selectedCategory=""
-        onSearchChange={vi.fn()}
-        onCategoryChange={vi.fn()}
-        onAddToCart={vi.fn()}
+        onOpenStore={vi.fn()}
       />,
     );
 
-    expect(getByAltText('With Image')).toBeTruthy();
-    expect(getByText(BUYER_DASHBOARD_UI.products.outOfStock)).toBeTruthy();
+    expect(getByAltText('Seller Two')).toBeTruthy();
   });
 
   it('renders orders table and empty state branches', () => {

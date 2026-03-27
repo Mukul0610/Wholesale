@@ -4,59 +4,30 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   API_ENDPOINTS,
-  CUSTOMER_TYPES,
   ROUTES,
   SELLER_SETTINGS_KEYS,
   UI_STRINGS,
 } from '@/lib/constants';
 import type { AppUser, Category, Customer, Order, Product } from '@/lib/types';
 import { SellerDashboardContent } from './sellerDashboardContent';
+import { SellerProductEditorSection } from './SellerProductEditorSection';
+import {
+  buildProductSavePayload,
+  emptyProductForm,
+  parseProductForm,
+} from './sellerProductForm';
+import type { ProductForm } from './sellerProductForm';
+import {
+  getProductView,
+  getRouteProductId,
+  getSection,
+} from './sellerDashboardRouting';
+import { useSellerCustomerOnboarding } from './useSellerCustomerOnboarding';
+import { useSellerStoreProfile } from './useSellerStoreProfile';
 
 const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
 
-type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
-type ProductView = 'list' | 'edit';
-
-type ProductForm = {
-  name: string;
-  price: string;
-  categoryId: string;
-};
-
 type MessageState = { type: 'error' | 'success' | ''; text: string };
-
-function getSection(pathname: string): SellerSection {
-  if (pathname.startsWith(ROUTES.dashboardProducts)) return 'products';
-  if (pathname.startsWith(ROUTES.dashboardOrders)) return 'orders';
-  if (pathname.startsWith(ROUTES.dashboardCustomers)) return 'customers';
-  if (pathname.startsWith(ROUTES.dashboardReports)) return 'reports';
-  if (pathname.startsWith(ROUTES.dashboardSettings)) return 'settings';
-  return 'dashboard';
-}
-
-function getProductView(pathname: string, section: SellerSection): ProductView {
-  if (section !== 'products') return 'list';
-  return pathname === ROUTES.dashboardProducts ? 'list' : 'edit';
-}
-
-function getRouteProductId(pathname: string, section: SellerSection): string | null {
-  if (section !== 'products') return null;
-  if (pathname === ROUTES.dashboardProductsNew) return null;
-  const match = pathname.match(/^\/dashboard\/products\/([^/]+)$/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-function emptyProductForm(): ProductForm {
-  return { name: '', price: '', categoryId: '' };
-}
-
-function parseProductForm(product: Product): ProductForm {
-  return {
-    name: product.name,
-    price: String(product.price),
-    categoryId: product.category?.id || '',
-  };
-}
 
 export function SellerDashboard(props: {
   user: AppUser;
@@ -77,14 +48,11 @@ export function SellerDashboard(props: {
 
   const [switchingRole, setSwitchingRole] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
-  const [savingCustomer, setSavingCustomer] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
   const [message, setMessage] = useState<MessageState>({ type: '', text: '' });
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productForm, setProductForm] = useState<ProductForm>(emptyProductForm());
-  const [customerName, setCustomerName] = useState('');
-  const [customerType, setCustomerType] = useState<Customer['type']>(CUSTOMER_TYPES.CASH);
   const [storePublic, setStorePublic] = useState(false);
 
   const fetchProducts = useCallback(async (): Promise<void> => {
@@ -149,6 +117,18 @@ export function SellerDashboard(props: {
   const showError = useCallback((text: string): void => setMessage({ type: 'error', text }), []);
   const showSuccess = useCallback((text: string): void => setMessage({ type: 'success', text }), []);
 
+  const customerOnboarding = useSellerCustomerOnboarding({
+    fetchCustomers,
+    showError,
+    showSuccess,
+  });
+
+  const storeProfile = useSellerStoreProfile({
+    enabled: section === 'settings',
+    showError,
+    showSuccess,
+  });
+
   const navigate = useCallback((route: string): void => {
     if (route === ROUTES.dashboardProductsNew) {
       setEditingProduct(null);
@@ -180,9 +160,7 @@ export function SellerDashboard(props: {
         : API_ENDPOINTS.resources.products;
       const method = editingProduct ? 'PUT' : 'POST';
       const payload = {
-        name: productForm.name,
-        price: productForm.price,
-        categoryId: productForm.categoryId || null,
+        ...buildProductSavePayload(productForm),
       };
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await res.json();
@@ -207,9 +185,7 @@ export function SellerDashboard(props: {
     editingProduct,
     fetchProducts,
     navigate,
-    productForm.categoryId,
-    productForm.name,
-    productForm.price,
+    productForm,
     showError,
     showSuccess,
   ]);
@@ -224,33 +200,6 @@ export function SellerDashboard(props: {
     await fetchProducts();
     showSuccess(SELLER_DASHBOARD_UI.products.successDeleted);
   }, [fetchProducts, showError, showSuccess]);
-
-  const handleSaveCustomer = useCallback(async (): Promise<void> => {
-    if (!customerName.trim()) {
-      showError(SELLER_DASHBOARD_UI.customers.customerNameRequired);
-      return;
-    }
-
-    try {
-      setSavingCustomer(true);
-      const res = await fetch(API_ENDPOINTS.resources.customers, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: customerName.trim(), type: customerType }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || SELLER_DASHBOARD_UI.customers.fallbackSaveError);
-      setCustomerName('');
-      setCustomerType(CUSTOMER_TYPES.CASH);
-      await fetchCustomers();
-      showSuccess(SELLER_DASHBOARD_UI.customers.successAdded);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : SELLER_DASHBOARD_UI.customers.fallbackSaveError;
-      showError(msg);
-    } finally {
-      setSavingCustomer(false);
-    }
-  }, [customerName, customerType, fetchCustomers, showError, showSuccess]);
 
   const handleSaveSettings = useCallback(async (): Promise<void> => {
     try {
@@ -275,6 +224,29 @@ export function SellerDashboard(props: {
     return <div className="loading" style={{ minHeight: '100vh' }}><div className="spinner"></div></div>;
   }
 
+  if (section === 'products' && productView === 'edit') {
+    return (
+      <div className="container fade-in">
+        {message.text && (
+          <div className={`alert ${message.type === 'error' ? 'alert-error' : 'alert-success'}`}>
+            {message.text}
+          </div>
+        )}
+
+        <SellerProductEditorSection
+          mode={editingProduct ? 'edit' : 'new'}
+          categories={props.categories}
+          saving={savingProduct}
+          productForm={productForm}
+          onSetProductForm={setProductForm}
+          onDiscard={() => navigate(ROUTES.dashboardProducts)}
+          onSave={() => void handleProductSave()}
+          onError={showError}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="container fade-in">
       <SellerDashboardContent
@@ -286,22 +258,36 @@ export function SellerDashboard(props: {
         categories={props.categories}
         message={message}
         switchingRole={switchingRole}
-        savingProduct={savingProduct}
-        savingCustomer={savingCustomer}
+        savingCustomer={customerOnboarding.savingCustomer}
         savingSettings={savingSettings}
         storePublic={storePublic}
-        productForm={productForm}
-        onSetProductForm={setProductForm}
-        customerName={customerName}
-        onSetCustomerName={setCustomerName}
-        onSetCustomerType={setCustomerType}
+        customerName={customerOnboarding.customerName}
+        onSetCustomerName={customerOnboarding.setCustomerName}
+        customerPhone={customerOnboarding.customerPhone}
+        customerAddress={customerOnboarding.customerAddress}
+        customerPhotoUrl={customerOnboarding.customerPhotoUrl}
+        customerType={customerOnboarding.customerType}
+        uploadingCustomerPhoto={customerOnboarding.uploadingCustomerPhoto}
+        onSetCustomerPhone={customerOnboarding.setCustomerPhone}
+        onSetCustomerAddress={customerOnboarding.setCustomerAddress}
+        onSetCustomerType={customerOnboarding.setCustomerType}
+        onCustomerPhotoSelected={(files) => void customerOnboarding.handleCustomerPhotoSelected(files)}
         onSetStorePublic={setStorePublic}
+        storeProfileForm={storeProfile.storeProfileForm}
+        accessLinks={storeProfile.accessLinks}
+        savingStoreProfile={storeProfile.savingStoreProfile}
+        creatingAccessLink={storeProfile.creatingAccessLink}
+        onSetStoreProfileForm={(updater) => {
+          storeProfile.setStoreProfileForm((prev) => updater(prev));
+        }}
+        onSaveStoreProfile={() => void storeProfile.saveStoreProfile()}
+        onCreateAccessLink={() => void storeProfile.createAccessLink()}
+        onRevokeAccessLink={(token) => void storeProfile.revokeAccessLink(token)}
         onNavigate={navigate}
         onSwitchRole={() => void handleSwitchRole()}
         onLogout={() => void props.onLogout().then(() => router.push(ROUTES.login))}
-        onSaveProduct={() => void handleProductSave()}
         onDeleteProduct={(id) => void handleDeleteProduct(id)}
-        onSaveCustomer={() => void handleSaveCustomer()}
+        onSaveCustomer={() => void customerOnboarding.handleSaveCustomer()}
         onSaveSettings={() => void handleSaveSettings()}
       />
     </div>

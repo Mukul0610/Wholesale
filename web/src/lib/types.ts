@@ -83,3 +83,36 @@ export interface Customer {
     photoUrl?: string | null;
     createdAt: string;
 }
+
+export interface StoreAccessLink {
+    token: string;
+    createdAt: string;
+    revokedAt: string | null;
+}
+
+export interface StoreProfile {
+    sellerId: string;
+    sellerName: string;
+    slug: string | null;
+    displayName: string | null;
+    description: string | null;
+    logoUrl: string | null;
+    bannerUrl: string | null;
+    storePublic: boolean;
+}
+
+export interface StoreDirectoryItem {
+    sellerId: string;
+    sellerName: string;
+    slug: string;
+    displayName: string | null;
+    description: string | null;
+    logoUrl: string | null;
+    bannerUrl: string | null;
+    productsCount: number;
+}
+
+export interface StorefrontResponse {
+    store: StoreProfile;
+    products: Product[];
+}

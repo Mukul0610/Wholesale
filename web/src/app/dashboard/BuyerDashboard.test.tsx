@@ -26,36 +26,27 @@ describe('BuyerDashboard', () => {
     vi.unstubAllGlobals();
   });
 
-  it('loads products/categories and allows cart checkout flow', async () => {
+  it('loads stores and opens selected storefront', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/categories')) {
-        return { ok: true, json: async () => ({ categories: [{ id: 'c1', name: 'Cat', icon: '📦', _count: { products: 1 } }] }) };
-      }
-      if (url.startsWith('/api/products?')) {
+      if (url === '/api/stores') {
         return {
           ok: true,
           json: async () => ({
-            products: [{
-              id: 'p1',
-              name: 'Prod 1',
-              description: 'd',
-              price: 100,
-              priceVisible: true,
-              minOrder: 2,
-              unit: 'piece',
-              stock: 10,
-              image: null,
-              category: { id: 'c1', name: 'Cat', icon: '📦' },
-              seller: { id: 's1', name: 'S1' },
+            stores: [{
+              sellerId: 's1',
+              sellerName: 'Seller One',
+              slug: 'seller-one',
+              displayName: 'Seller One Store',
+              description: 'Quality products',
+              logoUrl: null,
+              bannerUrl: null,
+              productsCount: 5,
             }],
           }),
         };
       }
       if (url === '/api/orders' && !init) {
         return { ok: true, json: async () => ({ orders: [] }) };
-      }
-      if (url === '/api/orders' && init?.method === 'POST') {
-        return { ok: true, json: async () => ({ id: 'o1' }) };
       }
       if (url === '/api/auth/logout') {
         return { ok: true, json: async () => ({}) };
@@ -64,49 +55,23 @@ describe('BuyerDashboard', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const { findByText, getByText, queryByText, getByPlaceholderText } = render(
+    const { findByText, getByText, queryByText } = render(
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText(BUYER_DASHBOARD_UI.products.title);
-    fireEvent.change(getByPlaceholderText(BUYER_DASHBOARD_UI.products.searchPlaceholder), { target: { value: 'Prod' } });
+    await findByText(BUYER_DASHBOARD_UI.stores.title);
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.stores.openStore));
 
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.addToCart));
-    await findByText(formatUiString(BUYER_DASHBOARD_UI.messages.cartAddedTemplate, { name: 'Prod 1' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/store/seller-one'));
 
-    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
-    await findByText(BUYER_DASHBOARD_UI.cart.title);
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.placeOrder));
-
-    await waitFor(() => expect(queryByText(BUYER_DASHBOARD_UI.cart.title)).toBeNull());
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.ordersTab));
     await findByText(BUYER_DASHBOARD_UI.orders.title);
+    expect(queryByText(BUYER_DASHBOARD_UI.stores.title)).toBeNull();
   });
 
-  it('shows locked-price branch and supports role switch/logout', async () => {
+  it('supports role switch error and logout paths', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/categories')) {
-        return { ok: true, json: async () => ({ categories: [] }) };
-      }
-      if (url.startsWith('/api/products?')) {
-        return {
-          ok: true,
-          json: async () => ({
-            products: [{
-              id: 'p2',
-              name: 'Locked Prod',
-              description: 'd',
-              price: 100,
-              priceVisible: false,
-              minOrder: 1,
-              unit: 'piece',
-              stock: 10,
-              image: null,
-              category: { id: 'c1', name: 'Cat', icon: '📦' },
-              seller: { id: 's1', name: 'S1' },
-            }],
-          }),
-        };
-      }
+      if (url === '/api/stores') return { ok: true, json: async () => ({ stores: [] }) };
       if (url === '/api/orders' && !init) {
         return {
           ok: true,
@@ -133,8 +98,7 @@ describe('BuyerDashboard', () => {
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText('Locked Prod');
-    await findByText(BUYER_DASHBOARD_UI.products.requestAccess);
+    await findByText(BUYER_DASHBOARD_UI.stores.emptyTitle);
 
     fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.switchToSeller));
     await findByText('switch failed');
@@ -145,8 +109,7 @@ describe('BuyerDashboard', () => {
 
   it('handles role switch success path and redirects dashboard', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/categories')) return { ok: true, json: async () => ({ categories: [] }) };
-      if (url.startsWith('/api/products?')) return { ok: true, json: async () => ({ products: [] }) };
+      if (url === '/api/stores') return { ok: true, json: async () => ({ stores: [] }) };
       if (url === '/api/orders' && !init) return { ok: true, json: async () => ({ orders: [] }) };
       if (url === '/api/auth/switch-role') {
         return {
@@ -167,7 +130,7 @@ describe('BuyerDashboard', () => {
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText(BUYER_DASHBOARD_UI.products.emptyTitle);
+    await findByText(BUYER_DASHBOARD_UI.stores.emptyTitle);
     fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.switchToSeller));
 
     await waitFor(() => {
@@ -176,88 +139,9 @@ describe('BuyerDashboard', () => {
     });
   });
 
-  it('covers cart controls and place-order error handling', async () => {
+  it('renders populated orders table', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/categories')) {
-        return { ok: true, json: async () => ({ categories: [{ id: 'c1', name: 'Cat', icon: '📦', _count: { products: 1 } }] }) };
-      }
-      if (url.startsWith('/api/products?')) {
-        return {
-          ok: true,
-          json: async () => ({
-            products: [{
-              id: 'p3',
-              name: 'Prod 3',
-              description: 'd',
-              price: 75,
-              priceVisible: true,
-              minOrder: 2,
-              unit: 'piece',
-              stock: 8,
-              image: null,
-              category: { id: 'c1', name: 'Cat', icon: '📦' },
-              seller: { id: 's1', name: 'S1' },
-            }],
-          }),
-        };
-      }
-      if (url === '/api/orders' && !init) return { ok: true, json: async () => ({ orders: [] }) };
-      if (url === '/api/orders' && init?.method === 'POST') {
-        return { ok: false, json: async () => ({ error: 'order failed' }) };
-      }
-      return { ok: true, json: async () => ({}) };
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { findByText, getByText, queryByText } = render(
-      <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
-    );
-
-    await findByText('Prod 3');
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.addToCart));
-    await findByText(formatUiString(BUYER_DASHBOARD_UI.messages.cartAddedTemplate, { name: 'Prod 3' }));
-
-    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
-    await findByText(BUYER_DASHBOARD_UI.cart.title);
-
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.increment));
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.decrement));
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.decrement));
-    await findByText('2');
-
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.placeOrder));
-    await findByText('order failed');
-
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.removeIcon));
-    await findByText(BUYER_DASHBOARD_UI.cart.emptyTitle);
-
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.cart.closeButton));
-    await waitFor(() => expect(queryByText(BUYER_DASHBOARD_UI.cart.title)).toBeNull());
-  });
-
-  it('renders populated orders table and locked-cart checkout warning', async () => {
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/categories')) return { ok: true, json: async () => ({ categories: [] }) };
-      if (url.startsWith('/api/products?')) {
-        return {
-          ok: true,
-          json: async () => ({
-            products: [{
-              id: 'p9',
-              name: 'Locked',
-              description: 'd',
-              price: 50,
-              priceVisible: false,
-              minOrder: 1,
-              unit: 'piece',
-              stock: 5,
-              image: null,
-              category: { id: 'c1', name: 'Cat', icon: '📦' },
-              seller: { id: 's1', name: 'S1' },
-            }],
-          }),
-        };
-      }
+      if (url === '/api/stores') return { ok: true, json: async () => ({ stores: [] }) };
       if (url === '/api/orders' && !init) {
         return {
           ok: true,
@@ -274,12 +158,7 @@ describe('BuyerDashboard', () => {
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText('Locked');
-    fireEvent.click(getByText(BUYER_DASHBOARD_UI.products.requestAccess));
-
-    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
-    await findByText(BUYER_DASHBOARD_UI.cart.emptyTitle);
-
+    await findByText(BUYER_DASHBOARD_UI.nav.ordersTab);
     fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.ordersTab));
     await findByText(BUYER_DASHBOARD_UI.orders.tableOrderId);
     await findByText(formatUiString(BUYER_DASHBOARD_UI.orders.itemsCountTemplate, { count: 1 }));

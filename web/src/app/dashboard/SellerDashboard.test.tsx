@@ -29,6 +29,9 @@ function createFetchMock(options?: {
   settingsSaveOk?: boolean;
   customerSaveOk?: boolean;
   deleteOk?: boolean;
+  storeProfileSaveOk?: boolean;
+  accessLinkCreateOk?: boolean;
+  accessLinkRevokeOk?: boolean;
 }) {
   type MockResponse = { ok: boolean; json: () => Promise<unknown> };
 
@@ -95,21 +98,39 @@ function createFetchMock(options?: {
       : { ok: false, json: async () => errorPayloadByKey[key] };
   };
 
+  // eslint-disable-next-line complexity
   const handleCustomersAndSettings = (url: string, method: string): MockResponse | null => {
     const key = `${method} ${url}`;
     const successByKey: Record<string, boolean> = {
+      'POST /api/upload': true,
       'POST /api/customers': options?.customerSaveOk ?? true,
       'GET /api/seller/settings': true,
       'PUT /api/seller/settings': options?.settingsSaveOk ?? true,
+      'GET /api/seller/store': true,
+      'PUT /api/seller/store': options?.storeProfileSaveOk ?? true,
+      'POST /api/seller/store/access-links': options?.accessLinkCreateOk ?? true,
     };
     const successPayloadByKey: Record<string, unknown> = {
+      'POST /api/upload': { url: 'https://example.com/customer.jpg' },
       'POST /api/customers': { id: 'c9' },
       'GET /api/seller/settings': { settings: { storePublic: false } },
       'PUT /api/seller/settings': { settings: { storePublic: true } },
+      'GET /api/seller/store': {
+        store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc' },
+        accessLinks: [{ token: 't1', createdAt: 'x', revokedAt: null }],
+      },
+      'PUT /api/seller/store': {
+        store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc' },
+      },
+      'POST /api/seller/store/access-links': {
+        accessLink: { token: 't2', createdAt: 'x', revokedAt: null },
+      },
     };
     const errorPayloadByKey: Record<string, unknown> = {
       'POST /api/customers': { error: 'customer failed' },
       'PUT /api/seller/settings': { error: 'settings failed' },
+      'PUT /api/seller/store': { error: 'profile failed' },
+      'POST /api/seller/store/access-links': { error: 'create link failed' },
     };
 
     if (!(key in successByKey)) return null;
@@ -118,10 +139,25 @@ function createFetchMock(options?: {
       : { ok: false, json: async () => (errorPayloadByKey[key] || {}) };
   };
 
+  const handleAccessLinkDelete = (url: string, method: string): MockResponse | null => {
+    if (method !== 'DELETE' || !url.startsWith('/api/seller/store/access-links?')) {
+      return null;
+    }
+
+    return options?.accessLinkRevokeOk ?? true
+      ? { ok: true, json: async () => ({ ok: true }) }
+      : { ok: false, json: async () => ({ error: 'revoke link failed' }) };
+  };
+
   const resolve = async (url: string, init?: RequestInit): Promise<MockResponse> => {
     const method = init?.method || 'GET';
 
-    const handlers = [handleCollections, handleAuthAndProducts, handleCustomersAndSettings];
+    const handlers = [
+      handleCollections,
+      handleAuthAndProducts,
+      handleAccessLinkDelete,
+      handleCustomersAndSettings,
+    ];
     for (const handler of handlers) {
       const response = handler(url, method);
       if (response) return response;
@@ -209,7 +245,8 @@ describe('SellerDashboard', () => {
 
   it('saves customer and settings flows', async () => {
     mockPathname = ROUTES.dashboardCustomers;
-    vi.stubGlobal('fetch', createFetchMock({ customerSaveOk: true, settingsSaveOk: true }));
+    const fetchMock = createFetchMock({ customerSaveOk: true, settingsSaveOk: true });
+    vi.stubGlobal('fetch', fetchMock);
 
     const { findByText, getByText, getByPlaceholderText, rerender } = render(
       <SellerDashboard
@@ -219,13 +256,39 @@ describe('SellerDashboard', () => {
       />,
     );
 
-    await findByText(SELLER_DASHBOARD_UI.customers.addNewTitle);
+    await findByText(SELLER_DASHBOARD_UI.customers.newClientProfileTitle);
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
     await findByText(SELLER_DASHBOARD_UI.customers.customerNameRequired);
 
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), { target: { value: 'Cust A' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), { target: { value: '+91 9999999999' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.addressPlaceholder), { target: { value: 'Warehouse Road' } });
+    fireEvent.change((document.querySelector('[data-testid="customer-photo-input"]') as HTMLInputElement), {
+      target: { files: [new File(['x'], 'customer.png', { type: 'image/png' })] },
+    });
+
+    await waitFor(() => {
+      const uploadCall = fetchMock.mock.calls.find(
+        (call) => call[0] === '/api/upload' && call[1]?.method === 'POST',
+      );
+      expect(uploadCall).toBeTruthy();
+    });
+
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
     await findByText(SELLER_DASHBOARD_UI.customers.successAdded);
+
+    const customerPostCall = fetchMock.mock.calls.find(
+      (call) => call[0] === '/api/customers' && call[1]?.method === 'POST',
+    );
+    expect(customerPostCall).toBeTruthy();
+    const customerPayload = JSON.parse(String(customerPostCall?.[1]?.body));
+    expect(customerPayload).toMatchObject({
+      name: 'Cust A',
+      phone: '+91 9999999999',
+      address: 'Warehouse Road',
+      photoUrl: 'https://example.com/customer.jpg',
+      type: 'CASH',
+    });
 
     mockPathname = ROUTES.dashboardSettings;
     rerender(
@@ -240,6 +303,49 @@ describe('SellerDashboard', () => {
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.publicMode));
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.saveSettings));
     await findByText(SELLER_DASHBOARD_UI.settings.successSaved);
+
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.settings.storeNamePlaceholder), {
+      target: { value: 'new-rai-2' },
+    });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.settings.displayNamePlaceholder), {
+      target: { value: 'New Rai 2' },
+    });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.settings.descriptionPlaceholder), {
+      target: { value: 'desc 2' },
+    });
+
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.saveProfile));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.createAccessLink));
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.revokeAccessLink));
+
+    await findByText(SELLER_DASHBOARD_UI.settings.profileSaved);
+  });
+
+  it('shows store profile and access-link errors in settings', async () => {
+    mockPathname = ROUTES.dashboardSettings;
+    vi.stubGlobal('fetch', createFetchMock({
+      storeProfileSaveOk: false,
+      accessLinkCreateOk: false,
+      accessLinkRevokeOk: false,
+    }));
+
+    const { findByText, getByText } = render(
+      <SellerDashboard
+        user={{ userId: 's1', email: 's@example.com', name: 'Seller', role: 'SELLER' }}
+        categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
+        onLogout={vi.fn(async () => {})}
+      />,
+    );
+
+    await findByText(SELLER_DASHBOARD_UI.settings.storeSettings);
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.saveProfile));
+    await findByText('profile failed');
+
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.createAccessLink));
+    await findByText('create link failed');
+
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.settings.revokeAccessLink));
+    await findByText('revoke link failed');
   });
 
 });

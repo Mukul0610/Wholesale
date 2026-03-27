@@ -46,7 +46,10 @@ export const API_ENDPOINTS = {
 		customers: '/api/customers',
 		upload: '/api/upload',
 		sellerSettings: '/api/seller/settings',
+		sellerStore: '/api/seller/store',
+		sellerStoreAccessLinks: '/api/seller/store/access-links',
 	},
+	stores: '/api/stores',
 	files: '/api/files',
 } as const;
 
@@ -101,6 +104,15 @@ export const INPUT_SCHEMAS = {
 		otpStartBody: z.object({
 			phone: z.string().trim().min(1),
 		}),
+	},
+	store: {
+		sellerProfilePutBody: z.object({
+			storeName: z.string().trim().min(1).max(60),
+			displayName: z.string().trim().max(80).optional(),
+			description: z.string().trim().max(300).optional(),
+		}),
+		storeSlugParam: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
+		storeAccessTokenQuery: z.string().trim().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/),
 	},
 } as const;
 

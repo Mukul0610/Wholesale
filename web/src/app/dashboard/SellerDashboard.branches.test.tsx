@@ -223,7 +223,7 @@ describe('SellerDashboard branch coverage', () => {
       />,
     );
 
-    await findByText(SELLER_DASHBOARD_UI.customers.addNewTitle);
+    await findByText(SELLER_DASHBOARD_UI.customers.newClientProfileTitle);
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), {
       target: { value: 'Name' },
     });
@@ -311,7 +311,7 @@ describe('SellerDashboard branch coverage', () => {
       />,
     );
 
-    await findByText(SELLER_DASHBOARD_UI.customers.addNewTitle);
+    await findByText(SELLER_DASHBOARD_UI.customers.newClientProfileTitle);
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), {
       target: { value: 'Customer Z' },
     });

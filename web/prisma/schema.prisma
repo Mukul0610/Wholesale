@@ -15,12 +15,31 @@ model User {
   phone     String?  @unique
   address   String?
   storePublic Boolean @default(false)
+  storeSlug String?  @unique
+  storeDisplayName String?
+  storeDescription String?
+  storeLogoUrl String?
+  storeBannerUrl String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   products Product[]
   orders   Order[]
   customers Customer[]
+  storeAccessLinks StoreAccessLink[]
+}
+
+model StoreAccessLink {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  revokedAt DateTime?
+
+  sellerId  String
+  seller    User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId])
 }
 
 model PhoneOtp {

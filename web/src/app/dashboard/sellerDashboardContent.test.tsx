@@ -38,20 +38,32 @@ function createBaseProps() {
     categories: [{ id: 'c1', name: 'Cat', icon: 'x' }],
     message: { type: '' as const, text: '' },
     switchingRole: false,
-    savingProduct: false,
     savingCustomer: false,
     savingSettings: false,
     storePublic: false,
-    productForm: { name: 'Prod 1', price: '100', categoryId: 'c1' },
-    onSetProductForm: vi.fn(),
     customerName: '',
+    customerPhone: '',
+    customerAddress: '',
+    customerPhotoUrl: '',
+    customerType: 'CASH' as const,
+    uploadingCustomerPhoto: false,
     onSetCustomerName: vi.fn(),
+    onSetCustomerPhone: vi.fn(),
+    onSetCustomerAddress: vi.fn(),
     onSetCustomerType: vi.fn(),
+    onCustomerPhotoSelected: vi.fn(),
     onSetStorePublic: vi.fn(),
+    storeProfileForm: { storeName: 'new-rai', displayName: 'New Rai', description: 'desc' },
+    accessLinks: [{ token: 'token1234', createdAt: 'x', revokedAt: null }],
+    savingStoreProfile: false,
+    creatingAccessLink: false,
+    onSetStoreProfileForm: vi.fn(),
+    onSaveStoreProfile: vi.fn(),
+    onCreateAccessLink: vi.fn(),
+    onRevokeAccessLink: vi.fn(),
     onNavigate: vi.fn(),
     onSwitchRole: vi.fn(),
     onLogout: vi.fn(),
-    onSaveProduct: vi.fn(),
     onDeleteProduct: vi.fn(),
     onSaveCustomer: vi.fn(),
     onSaveSettings: vi.fn(),
@@ -93,6 +105,34 @@ describe('SellerDashboardContent', () => {
     expect(props.onDeleteProduct).toHaveBeenCalledWith('p1');
   });
 
+  it('uses images array fallback in seller product list preview', () => {
+    const props = createBaseProps();
+    const { getByAltText } = render(
+      <SellerDashboardContent
+        {...props}
+        section="products"
+        productView="list"
+        products={[
+          {
+            id: 'p2',
+            name: 'Gallery Product',
+            description: 'd',
+            price: 10,
+            minOrder: 1,
+            unit: 'piece',
+            stock: 3,
+            image: '',
+            images: ['/gallery.png'],
+            category: { id: 'c1', name: 'Cat', icon: 'x' },
+            seller: { id: 's1', name: 'Seller' },
+          },
+        ]}
+      />,
+    );
+
+    expect(getByAltText('Gallery Product')).toBeTruthy();
+  });
+
   it('renders products empty list branch', () => {
     const props = createBaseProps();
     const { getByText } = render(
@@ -100,26 +140,6 @@ describe('SellerDashboardContent', () => {
     );
 
     expect(getByText(SELLER_DASHBOARD_UI.products.emptyList)).toBeTruthy();
-  });
-
-  it('renders product edit branch and handles form actions', () => {
-    const props = createBaseProps();
-    const { getByText, getByPlaceholderText } = render(
-      <SellerDashboardContent {...props} section="products" productView="edit" />,
-    );
-
-    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.productNamePlaceholder), {
-      target: { value: 'Changed' },
-    });
-    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.basePricePlaceholder), {
-      target: { value: '180' },
-    });
-    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.discard));
-    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
-
-    expect(props.onSetProductForm).toHaveBeenCalled();
-    expect(props.onNavigate).toHaveBeenCalledWith(ROUTES.dashboardProducts);
-    expect(props.onSaveProduct).toHaveBeenCalled();
   });
 
   it('renders orders and customers/settings/reports branches', () => {
@@ -138,22 +158,53 @@ describe('SellerDashboardContent', () => {
     fireEvent.change(customersView.getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), {
       target: { value: 'Cust' },
     });
+    fireEvent.change(customersView.getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), {
+      target: { value: '+91 9000000000' },
+    });
+    fireEvent.change(customersView.getByPlaceholderText(SELLER_DASHBOARD_UI.customers.addressPlaceholder), {
+      target: { value: 'Area 51' },
+    });
+
+    const photo = new File(['x'], 'customer.png', { type: 'image/png' });
+    fireEvent.change(customersView.getByTestId('customer-photo-input'), {
+      target: { files: [photo] },
+    });
+
     fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.cash));
     fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.borrower));
     fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
 
     expect(props.onSetCustomerName).toHaveBeenCalledWith('Cust');
+    expect(props.onSetCustomerPhone).toHaveBeenCalledWith('+91 9000000000');
+    expect(props.onSetCustomerAddress).toHaveBeenCalledWith('Area 51');
     expect(props.onSetCustomerType).toHaveBeenCalled();
+    expect(props.onCustomerPhotoSelected).toHaveBeenCalled();
     expect(props.onSaveCustomer).toHaveBeenCalled();
 
     const settingsView = render(<SellerDashboardContent {...props} section="settings" />);
     fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.privateMode));
     fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.publicMode));
     fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.saveSettings));
+    fireEvent.change(settingsView.getByPlaceholderText(SELLER_DASHBOARD_UI.settings.storeNamePlaceholder), {
+      target: { value: 'new-rai-2' },
+    });
+    fireEvent.change(settingsView.getByPlaceholderText(SELLER_DASHBOARD_UI.settings.displayNamePlaceholder), {
+      target: { value: 'New Rai 2' },
+    });
+    fireEvent.change(settingsView.getByPlaceholderText(SELLER_DASHBOARD_UI.settings.descriptionPlaceholder), {
+      target: { value: 'desc' },
+    });
+    fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.saveProfile));
+    fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.createAccessLink));
+    fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.revokeAccessLink));
 
     expect(props.onSetStorePublic).toHaveBeenCalledWith(false);
     expect(props.onSetStorePublic).toHaveBeenCalledWith(true);
     expect(props.onSaveSettings).toHaveBeenCalled();
+    expect(props.onSetStoreProfileForm).toHaveBeenCalled();
+    expect(props.onSaveStoreProfile).toHaveBeenCalled();
+    expect(props.onCreateAccessLink).toHaveBeenCalled();
+    expect(props.onRevokeAccessLink).toHaveBeenCalledWith('token1234');
 
     const reportsView = render(<SellerDashboardContent {...props} section="reports" />);
     expect(reportsView.getByText(SELLER_DASHBOARD_UI.reports.notImplemented)).toBeTruthy();

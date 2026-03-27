@@ -1,22 +1,19 @@
-import Image from 'next/image';
 import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
-import type { AppUser, Category, Order, Product } from '@/lib/types';
+import type { AppUser, Order, StoreDirectoryItem } from '@/lib/types';
 
 const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 
 type NavbarProps = {
-    activeTab: 'products' | 'orders';
-    cartCount: number;
+    activeTab: 'stores' | 'orders';
     user: AppUser;
     switchingRole: boolean;
-    onTabChange: (tab: 'products' | 'orders') => void;
-    onOpenCart: () => void;
+    onTabChange: (tab: 'stores' | 'orders') => void;
     onSwitchRole: () => void;
     onLogout: () => void;
 };
 
 export function BuyerNavbar(props: NavbarProps): React.JSX.Element {
-    const { activeTab, cartCount, user, switchingRole } = props;
+    const { activeTab, user, switchingRole } = props;
 
     return (
         <nav className="navbar">
@@ -25,19 +22,16 @@ export function BuyerNavbar(props: NavbarProps): React.JSX.Element {
             </div>
             <div className="navbar-nav">
                 <button
-                    className={`nav-link ${activeTab === 'products' ? 'active' : ''}`}
-                    onClick={() => props.onTabChange('products')}
+                    className={`nav-link ${activeTab === 'stores' ? 'active' : ''}`}
+                    onClick={() => props.onTabChange('stores')}
                 >
-                    {BUYER_DASHBOARD_UI.nav.browseTab}
+                    {BUYER_DASHBOARD_UI.nav.storesTab}
                 </button>
                 <button
                     className={`nav-link ${activeTab === 'orders' ? 'active' : ''}`}
                     onClick={() => props.onTabChange('orders')}
                 >
                     {BUYER_DASHBOARD_UI.nav.ordersTab}
-                </button>
-                <button className="nav-link" onClick={props.onOpenCart}>
-                    {BUYER_DASHBOARD_UI.nav.cartButton} {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
                 </button>
                 <div className="nav-user">
                     <span>{user.name}</span>
@@ -54,128 +48,81 @@ export function BuyerNavbar(props: NavbarProps): React.JSX.Element {
     );
 }
 
-type ProductsSectionProps = {
-    categories: Category[];
-    products: Product[];
-    search: string;
-    selectedCategory: string;
-    onSearchChange: (value: string) => void;
-    onCategoryChange: (value: string) => void;
-    onAddToCart: (product: Product) => void;
+type StoresSectionProps = {
+    stores: StoreDirectoryItem[];
+    onOpenStore: (slug: string) => void;
 };
 
-function getProductPriceLabel(product: Product): string {
-    return formatUiString(BUYER_DASHBOARD_UI.products.pricePerUnitTemplate, {
-        price: product.price.toLocaleString(),
-        unit: product.unit,
+function getStoreSubtitle(store: StoreDirectoryItem): string {
+    return store.description || BUYER_DASHBOARD_UI.stores.defaultDescription;
+}
+
+function getStoreDisplayName(store: StoreDirectoryItem): string {
+    return store.displayName || store.sellerName;
+}
+
+function getStoreMetaLabel(store: StoreDirectoryItem): string {
+    return formatUiString(BUYER_DASHBOARD_UI.stores.productsCountTemplate, {
+        count: store.productsCount,
     });
 }
 
-export function BuyerProductsSection(props: ProductsSectionProps): React.JSX.Element {
+export function BuyerStoresSection(props: StoresSectionProps): React.JSX.Element {
     return (
         <div>
             <div className="flex-between mb-3">
                 <div className="page-header" style={{ marginBottom: 0 }}>
-                    <h1 className="page-title">{BUYER_DASHBOARD_UI.products.title}</h1>
-                    <p className="page-subtitle">{BUYER_DASHBOARD_UI.products.subtitle}</p>
+                    <h1 className="page-title">{BUYER_DASHBOARD_UI.stores.title}</h1>
+                    <p className="page-subtitle">{BUYER_DASHBOARD_UI.stores.subtitle}</p>
                 </div>
             </div>
 
-            <div className="search-bar">
-                <div className="search-input-wrapper">
-                    <span className="search-icon">🔍</span>
-                    <input
-                        type="text"
-                        className="search-input"
-                        placeholder={BUYER_DASHBOARD_UI.products.searchPlaceholder}
-                        value={props.search}
-                        onChange={(e) => props.onSearchChange(e.target.value)}
-                    />
-                </div>
-            </div>
-
-            <div className="categories-bar">
-                <button
-                    className={`category-chip ${props.selectedCategory === '' ? 'active' : ''}`}
-                    onClick={() => props.onCategoryChange('')}
-                >
-                    {BUYER_DASHBOARD_UI.products.allCategory}
-                </button>
-                {props.categories.map((cat) => (
-                    <button
-                        key={cat.id}
-                        className={`category-chip ${props.selectedCategory === cat.id ? 'active' : ''}`}
-                        onClick={() => props.onCategoryChange(cat.id)}
-                    >
-                        {cat.icon} {cat.name}
-                    </button>
-                ))}
-            </div>
-
-            {props.products.length === 0 ? (
+            {props.stores.length === 0 ? (
                 <div className="empty-state">
-                    <div className="empty-state-icon">📦</div>
-                    <p className="empty-state-text">{BUYER_DASHBOARD_UI.products.emptyTitle}</p>
+                    <div className="empty-state-icon">🏬</div>
+                    <p className="empty-state-text">{BUYER_DASHBOARD_UI.stores.emptyTitle}</p>
                 </div>
             ) : (
                 <div className="product-grid">
-                    {props.products.map((product) => (
-                        <div key={product.id} className="product-card">
-                            <div
-                                className="product-card-image"
-                                style={product.image ? { padding: 0, overflow: 'hidden', position: 'relative' } : {}}
-                            >
-                                {product.image ? (
-                                    <Image
-                                        src={product.image}
-                                        alt={product.name}
-                                        fill
-                                        sizes="(max-width: 768px) 50vw, 25vw"
-                                        style={{ objectFit: 'cover' }}
+                    {props.stores.map((store) => {
+                        const storeTitle = getStoreDisplayName(store);
+                        const subtitle = getStoreSubtitle(store);
+                        const meta = getStoreMetaLabel(store);
+
+                        return (
+                        <div key={store.sellerId} className="product-card">
+                            <div className="product-card-image" style={{ padding: 0, overflow: 'hidden' }}>
+                                {store.logoUrl ? (
+                                    <img
+                                        src={store.logoUrl}
+                                        alt={storeTitle}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                     />
                                 ) : (
-                                    product.category?.icon || '📦'
+                                    <span>🏬</span>
                                 )}
                             </div>
                             <div className="product-card-body">
-                                <div className="product-card-category">{product.category?.name}</div>
-                                <div className="product-card-name">{product.name}</div>
-                                {product.priceVisible ? (
-                                    <div className="product-card-price">{getProductPriceLabel(product)}</div>
-                                ) : (
-                                    <div className="text-secondary text-sm" style={{ marginTop: '0.35rem' }}>
-                                        {BUYER_DASHBOARD_UI.products.lockedPriceMessage}
-                                    </div>
-                                )}
+                                <div className="product-card-name">{storeTitle}</div>
+                                <div className="product-card-category">@{store.slug}</div>
+                                <p className="text-secondary text-sm" style={{ marginTop: '0.35rem' }}>
+                                    {subtitle}
+                                </p>
                                 <div className="product-card-meta">
-                                    <span>
-                                        {formatUiString(BUYER_DASHBOARD_UI.products.minTemplate, {
-                                            count: product.minOrder,
-                                            unit: product.unit,
-                                        })}
-                                    </span>
-                                    <span>
-                                        {formatUiString(BUYER_DASHBOARD_UI.products.stockTemplate, {
-                                            count: product.stock,
-                                        })}
-                                    </span>
+                                    <span>{meta}</span>
                                 </div>
                                 <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
                                     <button
                                         className="btn btn-primary btn-sm w-full"
-                                        onClick={() => props.onAddToCart(product)}
-                                        disabled={product.stock === 0 || !product.priceVisible}
+                                        onClick={() => props.onOpenStore(store.slug)}
                                     >
-                                        {product.stock === 0
-                                            ? BUYER_DASHBOARD_UI.products.outOfStock
-                                            : !product.priceVisible
-                                                ? BUYER_DASHBOARD_UI.products.requestAccess
-                                                : BUYER_DASHBOARD_UI.products.addToCart}
+                                        {BUYER_DASHBOARD_UI.stores.openStore}
                                     </button>
                                 </div>
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>

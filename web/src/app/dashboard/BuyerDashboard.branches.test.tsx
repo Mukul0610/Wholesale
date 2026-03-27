@@ -26,44 +26,32 @@ describe('BuyerDashboard branch coverage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('covers existing-item map branch and non-target qty branch', async () => {
+  it('opens different store profiles from buyer dashboard', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/categories')) {
-        return {
-          ok: true,
-          json: async () => ({ categories: [{ id: 'c1', name: 'Cat', icon: '📦', _count: { products: 2 } }] }),
-        };
-      }
-      if (url.startsWith('/api/products?')) {
+      if (url === '/api/stores') {
         return {
           ok: true,
           json: async () => ({
-            products: [
+            stores: [
               {
-                id: 'p1',
-                name: 'Prod 1',
-                description: 'd',
-                price: 50,
-                priceVisible: true,
-                minOrder: 1,
-                unit: 'piece',
-                stock: 10,
-                image: null,
-                category: { id: 'c1', name: 'Cat', icon: '📦' },
-                seller: { id: 's1', name: 'S1' },
+                sellerId: 's1',
+                sellerName: 'Seller One',
+                slug: 'seller-one',
+                displayName: 'Seller One Store',
+                description: null,
+                logoUrl: null,
+                bannerUrl: null,
+                productsCount: 10,
               },
               {
-                id: 'p2',
-                name: 'Prod 2',
-                description: 'd',
-                price: 70,
-                priceVisible: true,
-                minOrder: 2,
-                unit: 'piece',
-                stock: 10,
-                image: null,
-                category: { id: 'c1', name: 'Cat', icon: '📦' },
-                seller: { id: 's1', name: 'S1' },
+                sellerId: 's2',
+                sellerName: 'Seller Two',
+                slug: 'seller-two',
+                displayName: null,
+                description: 'Top quality',
+                logoUrl: '/logo.png',
+                bannerUrl: null,
+                productsCount: 7,
               },
             ],
           }),
@@ -80,21 +68,17 @@ describe('BuyerDashboard branch coverage', () => {
       <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
     );
 
-    await findByText('Prod 1');
-    await findByText('Prod 2');
+    await findByText('Seller One Store');
+    await findByText('Seller Two');
+    await findByText(BUYER_DASHBOARD_UI.stores.defaultDescription);
+    await findByText('Top quality');
 
-    const addButtons = getAllByText(BUYER_DASHBOARD_UI.products.addToCart);
-    fireEvent.click(addButtons[0]);
-    fireEvent.click(addButtons[1]);
-    fireEvent.click(addButtons[0]);
+    const openStoreButtons = getAllByText(BUYER_DASHBOARD_UI.stores.openStore);
+    fireEvent.click(openStoreButtons[0]);
+    fireEvent.click(openStoreButtons[1]);
 
-    fireEvent.click(getByText(new RegExp(BUYER_DASHBOARD_UI.nav.cartButton)));
-    await findByText(BUYER_DASHBOARD_UI.cart.title);
-
-    const decrementButtons = getAllByText(BUYER_DASHBOARD_UI.cart.decrement);
-    fireEvent.click(decrementButtons[0]);
-
-    expect(getAllByText('1').length).toBeGreaterThan(0);
-    expect(getAllByText('2').length).toBeGreaterThan(0);
+    expect(push).toHaveBeenCalledWith('/store/seller-one');
+    expect(push).toHaveBeenCalledWith('/store/seller-two');
+    expect(getByText(BUYER_DASHBOARD_UI.nav.storesTab)).toBeTruthy();
   });
 });
