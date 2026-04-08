@@ -53,11 +53,18 @@ function createBaseProps() {
     onSetCustomerType: vi.fn(),
     onCustomerPhotoSelected: vi.fn(),
     onSetStorePublic: vi.fn(),
-    storeProfileForm: { storeName: 'new-rai', displayName: 'New Rai', description: 'desc' },
+    storeProfileForm: {
+      storeName: 'new-rai',
+      displayName: 'New Rai',
+      description: 'desc',
+      logoUrl: '',
+    },
     accessLinks: [{ token: 'token1234', createdAt: 'x', revokedAt: null }],
     savingStoreProfile: false,
     creatingAccessLink: false,
+    uploadingShopPicture: false,
     onSetStoreProfileForm: vi.fn(),
+    onShopPictureSelected: vi.fn(),
     onSaveStoreProfile: vi.fn(),
     onCreateAccessLink: vi.fn(),
     onRevokeAccessLink: vi.fn(),
@@ -73,12 +80,12 @@ function createBaseProps() {
 describe('SellerDashboardContent', () => {
   it('renders dashboard section and navbar actions', () => {
     const props = createBaseProps();
-    const { getByText } = render(<SellerDashboardContent {...props} />);
+    const { getAllByText, getByText } = render(<SellerDashboardContent {...props} />);
 
-    fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.dashboard));
+    fireEvent.click(getAllByText(SELLER_DASHBOARD_UI.nav.dashboard)[0]);
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.products));
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.orders));
-    fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.customers));
+    fireEvent.click(getAllByText(SELLER_DASHBOARD_UI.nav.customers)[0]);
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.settings));
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.switchToBuyer));
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.nav.logout));

@@ -188,6 +188,46 @@ describe('api/stores/[slug]', () => {
     expect(body.products[0].priceMode).toBe('BASE');
   });
 
+  it('allows non-buyer access when token is valid', async () => {
+    const token = 'token1234';
+    getAuthUser.mockResolvedValue({ role: 'SELLER', phone: '123' });
+    userFindFirst.mockResolvedValue({
+      id: 's1',
+      name: 'Seller',
+      storePublic: false,
+      storeSlug: 'new-rai',
+      storeDisplayName: null,
+      storeDescription: null,
+      storeLogoUrl: null,
+      storeBannerUrl: null,
+    });
+    productFindMany.mockResolvedValue([
+      {
+        id: 'p1',
+        name: 'P1',
+        price: 10,
+        unit: 'piece',
+        sellerId: 's1',
+        profitCash: 2,
+        profitBorrow: 7,
+        seller: { id: 's1', name: 'Seller', storePublic: false },
+        category: { id: 'c1', name: 'Cat' },
+        variants: [],
+      },
+    ]);
+    customerFindFirst.mockResolvedValue(null);
+    storeAccessLinkFindFirst.mockResolvedValue({ token });
+    const { GET } = await import('./route');
+    const res = await GET(
+      { url: `http://x/api/stores/new-rai?token=${token}` } as never,
+      { params: { slug: 'new-rai' } } as never,
+    );
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.products[0].priceVisible).toBe(true);
+    expect(customerFindFirst).not.toHaveBeenCalled();
+  });
+
   it('private store hides prices when no access and no token', async () => {
     getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
     userFindFirst.mockResolvedValue({

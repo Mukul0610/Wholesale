@@ -277,9 +277,11 @@ export function SellerDashboard(props: {
         accessLinks={storeProfile.accessLinks}
         savingStoreProfile={storeProfile.savingStoreProfile}
         creatingAccessLink={storeProfile.creatingAccessLink}
+        uploadingShopPicture={storeProfile.uploadingShopPicture}
         onSetStoreProfileForm={(updater) => {
           storeProfile.setStoreProfileForm((prev) => updater(prev));
         }}
+        onShopPictureSelected={(files) => void storeProfile.handleShopPictureSelected(files)}
         onSaveStoreProfile={() => void storeProfile.saveStoreProfile()}
         onCreateAccessLink={() => void storeProfile.createAccessLink()}
         onRevokeAccessLink={(token) => void storeProfile.revokeAccessLink(token)}

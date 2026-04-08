@@ -7,6 +7,7 @@ export type StoreProfileForm = {
     storeName: string;
     displayName: string;
     description: string;
+    logoUrl: string;
 };
 
 export type SellerSettingsSectionProps = {
@@ -19,7 +20,9 @@ export type SellerSettingsSectionProps = {
     accessLinks: StoreAccessLink[];
     savingStoreProfile: boolean;
     creatingAccessLink: boolean;
+    uploadingShopPicture: boolean;
     onSetStoreProfileForm: (updater: (prev: StoreProfileForm) => StoreProfileForm) => void;
+    onShopPictureSelected: (files: FileList | null) => void;
     onSaveStoreProfile: () => void;
     onCreateAccessLink: () => void;
     onRevokeAccessLink: (token: string) => void;
@@ -60,6 +63,28 @@ export function SellerSettingsSection(props: SellerSettingsSectionProps): React.
 
             <div style={{ marginTop: '1.25rem' }}>
                 <h2>{SELLER_DASHBOARD_UI.settings.storeProfileTitle}</h2>
+                <div className="form-group">
+                    <label className="form-label">{SELLER_DASHBOARD_UI.settings.shopPictureLabel}</label>
+                    {props.storeProfileForm.logoUrl ? (
+                        <img
+                            src={props.storeProfileForm.logoUrl}
+                            alt={SELLER_DASHBOARD_UI.settings.shopPictureAlt}
+                            style={{ width: '96px', height: '96px', borderRadius: '12px', objectFit: 'cover', marginBottom: '0.5rem' }}
+                        />
+                    ) : null}
+                    <input
+                        data-testid="shop-picture-input"
+                        type="file"
+                        accept="image/*"
+                        aria-label={SELLER_DASHBOARD_UI.settings.uploadShopPicture}
+                        onChange={(e) => props.onShopPictureSelected(e.target.files)}
+                    />
+                    {props.uploadingShopPicture ? (
+                        <p style={{ marginTop: '0.4rem', opacity: 0.85 }}>
+                            {SELLER_DASHBOARD_UI.settings.uploadingShopPicture}
+                        </p>
+                    ) : null}
+                </div>
                 <div className="form-group">
                     <label className="form-label">{SELLER_DASHBOARD_UI.settings.storeNameLabel}</label>
                     <input

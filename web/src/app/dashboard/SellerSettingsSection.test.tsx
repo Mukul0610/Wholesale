@@ -13,13 +13,13 @@ describe('SellerSettingsSection', () => {
         const onCreateAccessLink = vi.fn();
         const onRevokeAccessLink = vi.fn();
 
-        let form = { storeName: 'my-store', displayName: '', description: '' };
+        let form = { storeName: 'my-store', displayName: '', description: '', logoUrl: '' };
         const onSetStoreProfileForm = vi.fn((updater: (prev: typeof form) => typeof form) => {
             form = updater(form);
             return form;
         });
 
-        const { getByText, getByPlaceholderText, getAllByDisplayValue } = render(
+        const { getByTestId, getByText, getByPlaceholderText, getAllByDisplayValue } = render(
             <SellerSettingsSection
                 storePublic={false}
                 savingSettings={false}
@@ -32,12 +32,18 @@ describe('SellerSettingsSection', () => {
                 ]}
                 savingStoreProfile={false}
                 creatingAccessLink={false}
+                uploadingShopPicture={false}
                 onSetStoreProfileForm={onSetStoreProfileForm}
+                onShopPictureSelected={vi.fn()}
                 onSaveStoreProfile={onSaveStoreProfile}
                 onCreateAccessLink={onCreateAccessLink}
                 onRevokeAccessLink={onRevokeAccessLink}
             />,
         );
+
+        fireEvent.change(getByTestId('shop-picture-input'), {
+            target: { files: [new File(['x'], 'shop.png', { type: 'image/png' })] },
+        });
 
         fireEvent.click(getByText(UI.privateMode));
         fireEvent.click(getByText(UI.publicMode));
@@ -72,11 +78,13 @@ describe('SellerSettingsSection', () => {
                 savingSettings={false}
                 onSetStorePublic={vi.fn()}
                 onSaveSettings={vi.fn()}
-                storeProfileForm={{ storeName: '', displayName: '', description: '' }}
+                storeProfileForm={{ storeName: '', displayName: '', description: '', logoUrl: '' }}
                 accessLinks={[{ token: 'token1234', createdAt: 'x', revokedAt: null }]}
                 savingStoreProfile={false}
                 creatingAccessLink={false}
+                uploadingShopPicture={false}
                 onSetStoreProfileForm={vi.fn()}
+                onShopPictureSelected={vi.fn()}
                 onSaveStoreProfile={vi.fn()}
                 onCreateAccessLink={vi.fn()}
                 onRevokeAccessLink={vi.fn()}
@@ -93,11 +101,13 @@ describe('SellerSettingsSection', () => {
                 savingSettings
                 onSetStorePublic={vi.fn()}
                 onSaveSettings={vi.fn()}
-                storeProfileForm={{ storeName: 'new-rai', displayName: '', description: '' }}
+                storeProfileForm={{ storeName: 'new-rai', displayName: '', description: '', logoUrl: '' }}
                 accessLinks={[{ token: 'token5678', createdAt: 'x', revokedAt: '2026-01-01T00:00:00.000Z' }]}
                 savingStoreProfile
                 creatingAccessLink
+                uploadingShopPicture
                 onSetStoreProfileForm={vi.fn()}
+                onShopPictureSelected={vi.fn()}
                 onSaveStoreProfile={vi.fn()}
                 onCreateAccessLink={vi.fn()}
                 onRevokeAccessLink={vi.fn()}
@@ -107,6 +117,7 @@ describe('SellerSettingsSection', () => {
         expect(getByText(UI.saving)).toBeTruthy();
         expect(getByText(UI.savingProfile)).toBeTruthy();
         expect(getByText(UI.creatingAccessLink)).toBeTruthy();
+        expect(getByText(UI.uploadingShopPicture)).toBeTruthy();
         expect(getByText(UI.accessLinkRevokedBadge)).toBeTruthy();
         expect(queryByText(UI.revokeAccessLink)).toBeNull();
     });

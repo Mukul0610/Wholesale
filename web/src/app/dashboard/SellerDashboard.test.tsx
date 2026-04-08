@@ -115,13 +115,8 @@ function createFetchMock(options?: {
       'POST /api/customers': { id: 'c9' },
       'GET /api/seller/settings': { settings: { storePublic: false } },
       'PUT /api/seller/settings': { settings: { storePublic: true } },
-      'GET /api/seller/store': {
-        store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc' },
-        accessLinks: [{ token: 't1', createdAt: 'x', revokedAt: null }],
-      },
-      'PUT /api/seller/store': {
-        store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc' },
-      },
+      'GET /api/seller/store': { store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc', logoUrl: 'https://example.com/shop-current.png' }, accessLinks: [{ token: 't1', createdAt: 'x', revokedAt: null }] },
+      'PUT /api/seller/store': { store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc', logoUrl: 'https://example.com/customer.jpg' } },
       'POST /api/seller/store/access-links': {
         accessLink: { token: 't2', createdAt: 'x', revokedAt: null },
       },
@@ -152,12 +147,7 @@ function createFetchMock(options?: {
   const resolve = async (url: string, init?: RequestInit): Promise<MockResponse> => {
     const method = init?.method || 'GET';
 
-    const handlers = [
-      handleCollections,
-      handleAuthAndProducts,
-      handleAccessLinkDelete,
-      handleCustomersAndSettings,
-    ];
+    const handlers = [handleCollections, handleAuthAndProducts, handleAccessLinkDelete, handleCustomersAndSettings];
     for (const handler of handlers) {
       const response = handler(url, method);
       if (response) return response;

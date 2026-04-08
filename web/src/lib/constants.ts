@@ -110,6 +110,7 @@ export const INPUT_SCHEMAS = {
 			storeName: z.string().trim().min(1).max(60),
 			displayName: z.string().trim().max(80).optional(),
 			description: z.string().trim().max(300).optional(),
+			logoUrl: z.string().trim().url().max(2048).optional(),
 		}),
 		storeSlugParam: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
 		storeAccessTokenQuery: z.string().trim().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/),

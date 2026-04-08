@@ -27,10 +27,16 @@ function Harness(props: {
     return (
         <div>
             <div data-testid="storeName">{hook.storeProfileForm.storeName}</div>
+            <div data-testid="logoUrl">{hook.storeProfileForm.logoUrl}</div>
             <div data-testid="linksCount">{hook.accessLinks.length}</div>
             <button onClick={() => void hook.saveStoreProfile()}>save</button>
             <button onClick={() => void hook.createAccessLink()}>create</button>
             <button onClick={() => void hook.revokeAccessLink('token1234')}>revoke</button>
+            <input
+                data-testid="shop-picture-input"
+                type="file"
+                onChange={(e) => void hook.handleShopPictureSelected(e.target.files)}
+            />
         </div>
     );
 }
@@ -55,10 +61,23 @@ describe('useSellerStoreProfile', () => {
 
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(jsonResponse(true, {
-                store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc' },
+                store: {
+                    slug: 'new-rai',
+                    displayName: 'New Rai',
+                    description: 'desc',
+                    logoUrl: 'https://cdn.example.com/old-shop.png',
+                },
                 accessLinks: [{ token: 'token1234', createdAt: 'x', revokedAt: null }],
             }))
-            .mockResolvedValueOnce(jsonResponse(true, { store: { slug: 'new-rai-updated' } }))
+            .mockResolvedValueOnce(jsonResponse(true, {
+                url: 'https://cdn.example.com/new-shop.png',
+            }))
+            .mockResolvedValueOnce(jsonResponse(true, {
+                store: {
+                    slug: 'new-rai-updated',
+                    logoUrl: 'https://cdn.example.com/new-shop.png',
+                },
+            }))
             .mockResolvedValueOnce(jsonResponse(true, {
                 accessLink: { token: 'token9999', createdAt: 'x', revokedAt: null },
             }))
@@ -70,7 +89,13 @@ describe('useSellerStoreProfile', () => {
         );
 
         await waitFor(() => expect(getByTestId('storeName').textContent).toBe('new-rai'));
+        await waitFor(() => expect(getByTestId('logoUrl').textContent).toBe('https://cdn.example.com/old-shop.png'));
         await waitFor(() => expect(getByTestId('linksCount').textContent).toBe('1'));
+
+        fireEvent.change(getByTestId('shop-picture-input'), {
+            target: { files: [new File(['x'], 'shop.png', { type: 'image/png' })] },
+        });
+        await waitFor(() => expect(getByTestId('logoUrl').textContent).toBe('https://cdn.example.com/new-shop.png'));
 
         fireEvent.click(getByText('save'));
         await waitFor(() => expect(showSuccess).toHaveBeenCalledWith(UI.profileSaved));
@@ -88,14 +113,20 @@ describe('useSellerStoreProfile', () => {
 
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(jsonResponse(false, {}))
+            .mockResolvedValueOnce(jsonResponse(false, { error: 'upload failed' }))
             .mockResolvedValueOnce(jsonResponse(false, { error: 'bad' }))
             .mockRejectedValueOnce('boom')
             .mockResolvedValueOnce(jsonResponse(false, {}));
         vi.stubGlobal('fetch', fetchMock);
 
-        const { getByText } = render(
+        const { getByTestId, getByText } = render(
             <Harness enabled showError={showError} showSuccess={showSuccess} />,
         );
+
+        fireEvent.change(getByTestId('shop-picture-input'), {
+            target: { files: [new File(['x'], 'shop.png', { type: 'image/png' })] },
+        });
+        await waitFor(() => expect(showError).toHaveBeenCalledWith('upload failed'));
 
         fireEvent.click(getByText('save'));
         await waitFor(() => expect(showError).toHaveBeenCalledWith('bad'));
@@ -114,7 +145,7 @@ describe('useSellerStoreProfile', () => {
 
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(jsonResponse(true, {
-                store: { slug: 'new-rai', displayName: '', description: '' },
+                store: { slug: 'new-rai', displayName: '', description: '', logoUrl: '' },
                 accessLinks: [],
             }))
             .mockResolvedValueOnce(jsonResponse(false, { error: 'create failed' }))
@@ -135,7 +166,7 @@ describe('useSellerStoreProfile', () => {
 
     it('falls back when accessLinks is not an array', async () => {
         const fetchMock = vi.fn(async () => jsonResponse(true, {
-            store: { slug: 'new-rai', displayName: '', description: '' },
+            store: { slug: 'new-rai', displayName: '', description: '', logoUrl: '' },
             accessLinks: 'nope',
         }));
         vi.stubGlobal('fetch', fetchMock);
@@ -152,7 +183,7 @@ describe('useSellerStoreProfile', () => {
 
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(jsonResponse(true, {
-                store: { slug: 'new-rai', displayName: '', description: '' },
+                store: { slug: 'new-rai', displayName: '', description: '', logoUrl: '' },
                 accessLinks: [],
             }))
             .mockRejectedValueOnce('boom')

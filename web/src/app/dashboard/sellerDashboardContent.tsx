@@ -2,6 +2,7 @@ import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
 import type { Category, Customer, Order, Product, StoreAccessLink } from '@/lib/types';
 import { SellerCustomerOnboardingSection } from './SellerCustomerOnboardingSection';
 import { SellerSettingsSection, type StoreProfileForm } from './SellerSettingsSection';
+import { SellerDashboardShell, SellerOverviewSection } from './sellerDashboardShell';
 
 const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
 
@@ -36,7 +37,9 @@ type ContentProps = {
     accessLinks: StoreAccessLink[];
     savingStoreProfile: boolean;
     creatingAccessLink: boolean;
+    uploadingShopPicture: boolean;
     onSetStoreProfileForm: (updater: (prev: StoreProfileForm) => StoreProfileForm) => void;
+    onShopPictureSelected: (files: FileList | null) => void;
     onSaveStoreProfile: () => void;
     onCreateAccessLink: () => void;
     onRevokeAccessLink: (token: string) => void;
@@ -48,51 +51,22 @@ type ContentProps = {
     onSaveSettings: () => void;
 };
 
-function NavBar(props: ContentProps): React.JSX.Element {
-    return (
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboard)}>{SELLER_DASHBOARD_UI.nav.dashboard}</button>
-            <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboardProducts)}>{SELLER_DASHBOARD_UI.nav.products}</button>
-            <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboardOrders)}>{SELLER_DASHBOARD_UI.nav.orders}</button>
-            <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboardCustomers)}>{SELLER_DASHBOARD_UI.nav.customers}</button>
-            <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboardReports)}>{SELLER_DASHBOARD_UI.nav.reports}</button>
-            <button className="btn btn-secondary" onClick={() => props.onNavigate(ROUTES.dashboardSettings)}>{SELLER_DASHBOARD_UI.nav.settings}</button>
-            <button className="btn btn-secondary" onClick={props.onSwitchRole} disabled={props.switchingRole}>{props.switchingRole ? SELLER_DASHBOARD_UI.nav.switching : SELLER_DASHBOARD_UI.nav.switchToBuyer}</button>
-            <button className="btn btn-danger" onClick={props.onLogout}>{SELLER_DASHBOARD_UI.nav.logout}</button>
-        </div>
-    );
-}
-
-function DashboardSection(props: ContentProps): React.JSX.Element {
-    return (
-        <div className="stats-grid">
-            <div className="stat-card"><div className="stat-value">{props.products.length}</div><div className="stat-label">{SELLER_DASHBOARD_UI.products.totalProducts}</div></div>
-            <div className="stat-card"><div className="stat-value">{props.orders.length}</div><div className="stat-label">{SELLER_DASHBOARD_UI.products.totalOrders}</div></div>
-            <div className="stat-card">
-                <div className="stat-value">
-                    {formatUiString(UI_STRINGS.dashboardBuyer.cart.priceTotalTemplate, {
-                        total: props.orders.reduce((sum, order) => sum + order.total, 0).toLocaleString(),
-                    })}
-                </div>
-                <div className="stat-label">{SELLER_DASHBOARD_UI.products.revenue}</div>
-            </div>
-        </div>
-    );
+function getViewTitle(section: SellerSection, productView: ProductView): string {
+    if (section === 'dashboard') return SELLER_DASHBOARD_UI.header.dashboard;
+    if (section === 'products') {
+        return productView === 'edit' ? SELLER_DASHBOARD_UI.header.editProduct : SELLER_DASHBOARD_UI.header.products;
+    }
+    if (section === 'orders') return SELLER_DASHBOARD_UI.header.orders;
+    if (section === 'customers') return SELLER_DASHBOARD_UI.header.customers;
+    if (section === 'settings') return SELLER_DASHBOARD_UI.header.settings;
+    return SELLER_DASHBOARD_UI.header.reports;
 }
 
 function getProductPreviewImage(product: Product): string | null {
-    if (typeof product.image === 'string' && product.image.trim().length > 0) {
-        return product.image;
-    }
-
-    if (Array.isArray(product.images) && product.images.length > 0) {
-        const first = product.images[0];
-        if (typeof first === 'string' && first.trim().length > 0) {
-            return first;
-        }
-    }
-
-    return null;
+    if (typeof product.image === 'string' && product.image.trim().length > 0) return product.image;
+    if (!Array.isArray(product.images) || product.images.length === 0) return null;
+    const first = product.images[0];
+    return typeof first === 'string' && first.trim().length > 0 ? first : null;
 }
 
 function ProductListSection(props: ContentProps): React.JSX.Element {
@@ -104,32 +78,28 @@ function ProductListSection(props: ContentProps): React.JSX.Element {
                 const previewImage = getProductPreviewImage(product);
 
                 return (
-                <div key={product.id} className="product-card">
-                    {previewImage ? (
-                        <div className="product-card-image" style={{ padding: 0, overflow: 'hidden' }}>
-                            <img
-                                src={previewImage}
-                                alt={product.name}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                        </div>
-                    ) : (
-                        <div className="product-card-image">{product.category?.icon || '📦'}</div>
-                    )}
-                    <div className="product-card-body">
-                        <div className="product-card-name">{product.name}</div>
-                        <div className="product-card-price">
-                            {formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
-                                price: product.price.toLocaleString(),
-                                unit: product.unit,
-                            })}
-                        </div>
-                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
-                            <button className="btn btn-secondary btn-sm" onClick={() => props.onNavigate(`${ROUTES.dashboardProducts}/${product.id}`)}>{SELLER_DASHBOARD_UI.products.edit}</button>
-                            <button className="btn btn-danger btn-sm" onClick={() => props.onDeleteProduct(product.id)}>{SELLER_DASHBOARD_UI.products.deleteIcon}</button>
+                    <div key={product.id} className="product-card">
+                        {previewImage ? (
+                            <div className="product-card-image" style={{ padding: 0, overflow: 'hidden' }}>
+                                <img src={previewImage} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </div>
+                        ) : (
+                            <div className="product-card-image">{product.category?.icon || '📦'}</div>
+                        )}
+                        <div className="product-card-body">
+                            <div className="product-card-name">{product.name}</div>
+                            <div className="product-card-price">
+                                {formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
+                                    price: product.price.toLocaleString(),
+                                    unit: product.unit,
+                                })}
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                                <button className="btn btn-secondary btn-sm" onClick={() => props.onNavigate(`${ROUTES.dashboardProducts}/${product.id}`)}>{SELLER_DASHBOARD_UI.products.edit}</button>
+                                <button className="btn btn-danger btn-sm" onClick={() => props.onDeleteProduct(product.id)}>{SELLER_DASHBOARD_UI.products.deleteIcon}</button>
+                            </div>
                         </div>
                     </div>
-                </div>
                 );
             })}
         </div>
@@ -197,7 +167,9 @@ function SettingsSection(props: ContentProps): React.JSX.Element {
             accessLinks={props.accessLinks}
             savingStoreProfile={props.savingStoreProfile}
             creatingAccessLink={props.creatingAccessLink}
+            uploadingShopPicture={props.uploadingShopPicture}
             onSetStoreProfileForm={props.onSetStoreProfileForm}
+            onShopPictureSelected={props.onShopPictureSelected}
             onSaveStoreProfile={props.onSaveStoreProfile}
             onCreateAccessLink={props.onCreateAccessLink}
             onRevokeAccessLink={props.onRevokeAccessLink}
@@ -206,7 +178,18 @@ function SettingsSection(props: ContentProps): React.JSX.Element {
 }
 
 function renderSection(props: ContentProps): React.JSX.Element {
-    if (props.section === 'dashboard') return <DashboardSection {...props} />;
+    if (props.section === 'dashboard') {
+        return (
+            <SellerOverviewSection
+                productsCount={props.products.length}
+                ordersCount={props.orders.length}
+                revenueText={formatUiString(UI_STRINGS.dashboardBuyer.cart.priceTotalTemplate, {
+                    total: props.orders.reduce((sum, order) => sum + order.total, 0).toLocaleString(),
+                })}
+                onNavigate={props.onNavigate}
+            />
+        );
+    }
 
     if (props.section === 'products' && props.productView === 'list') {
         return (
@@ -225,19 +208,20 @@ function renderSection(props: ContentProps): React.JSX.Element {
 
 export function SellerDashboardContent(props: ContentProps): React.JSX.Element {
     return (
-        <>
-            <div className="flex-between mb-3">
-                <h1 className="page-title">{props.section}</h1>
-                <NavBar {...props} />
-            </div>
-
+        <SellerDashboardShell
+            section={props.section}
+            switchingRole={props.switchingRole}
+            title={getViewTitle(props.section, props.productView)}
+            onNavigate={props.onNavigate}
+            onSwitchRole={props.onSwitchRole}
+            onLogout={props.onLogout}
+        >
             {props.message.text && (
                 <div className={`alert ${props.message.type === 'error' ? 'alert-error' : 'alert-success'}`}>
                     {props.message.text}
                 </div>
             )}
-
             {renderSection(props)}
-        </>
+        </SellerDashboardShell>
     );
 }

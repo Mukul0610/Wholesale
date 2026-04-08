@@ -31,7 +31,7 @@ describe('api/seller/store', () => {
       storeSlug: 'new-rai',
       storeDisplayName: 'New Rai',
       storeDescription: 'desc',
-      storeLogoUrl: null,
+      storeLogoUrl: 'https://cdn.example.com/shop.png',
       storeBannerUrl: null,
     });
     storeAccessLinkFindMany.mockResolvedValue([{ token: 't1', createdAt: 'x', revokedAt: null }]);
@@ -44,7 +44,7 @@ describe('api/seller/store', () => {
         slug: 'new-rai',
         displayName: 'New Rai',
         description: 'desc',
-        logoUrl: null,
+        logoUrl: 'https://cdn.example.com/shop.png',
         bannerUrl: null,
       },
       accessLinks: [{ token: 't1', createdAt: 'x', revokedAt: null }],
@@ -79,7 +79,12 @@ describe('api/seller/store', () => {
 
   it('PUT slugifies and updates seller store profile', async () => {
     getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
-    userUpdate.mockResolvedValue({ storeSlug: 'my-store', storeDisplayName: 'My Store', storeDescription: null });
+    userUpdate.mockResolvedValue({
+      storeSlug: 'my-store',
+      storeDisplayName: 'My Store',
+      storeDescription: null,
+      storeLogoUrl: 'https://cdn.example.com/logo.png',
+    });
     const { PUT } = await import('./route');
 
     const res = await PUT({ json: vi.fn().mockResolvedValue({ storeName: 'My Store' }) } as never);
@@ -93,8 +98,18 @@ describe('api/seller/store', () => {
   it('PUT normalizes displayName/description in update data', async () => {
     getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
     userUpdate
-      .mockResolvedValueOnce({ storeSlug: 'my-store', storeDisplayName: 'My Fancy', storeDescription: 'hi' })
-      .mockResolvedValueOnce({ storeSlug: 'my-store', storeDisplayName: 'My Store', storeDescription: null });
+      .mockResolvedValueOnce({
+        storeSlug: 'my-store',
+        storeDisplayName: 'My Fancy',
+        storeDescription: 'hi',
+        storeLogoUrl: 'https://cdn.example.com/logo.png',
+      })
+      .mockResolvedValueOnce({
+        storeSlug: 'my-store',
+        storeDisplayName: 'My Store',
+        storeDescription: null,
+        storeLogoUrl: null,
+      });
     const { PUT } = await import('./route');
 
     let res = await PUT({
@@ -106,11 +121,16 @@ describe('api/seller/store', () => {
         storeSlug: 'my-store',
         storeDisplayName: 'My Fancy',
         storeDescription: 'hi',
+        storeLogoUrl: null,
       }),
     }));
 
     res = await PUT({
-      json: vi.fn().mockResolvedValue({ storeName: 'My Store', displayName: '   ', description: '   ' }),
+      json: vi.fn().mockResolvedValue({
+        storeName: 'My Store',
+        displayName: '   ',
+        description: '   ',
+      }),
     } as never);
     expect(res.status).toBe(200);
     expect(userUpdate).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -118,6 +138,7 @@ describe('api/seller/store', () => {
         storeSlug: 'my-store',
         storeDisplayName: 'My Store',
         storeDescription: null,
+        storeLogoUrl: null,
       }),
     }));
   });
@@ -132,7 +153,7 @@ describe('api/seller/store', () => {
 
   it('PUT returns 409 on unique store slug', async () => {
     getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
-    userUpdate.mockRejectedValue({ code: 'P2002' });
+    userUpdate.mockRejectedValueOnce({ code: 'P2002' });
     const { PUT } = await import('./route');
 
     const res = await PUT({ json: vi.fn().mockResolvedValue({ storeName: 'My Store' }) } as never);

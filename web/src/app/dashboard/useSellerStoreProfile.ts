@@ -10,10 +10,11 @@ export type StoreProfileForm = {
   storeName: string;
   displayName: string;
   description: string;
+  logoUrl: string;
 };
 
 function emptyStoreProfileForm(): StoreProfileForm {
-  return { storeName: '', displayName: '', description: '' };
+  return { storeName: '', displayName: '', description: '', logoUrl: '' };
 }
 
 export function useSellerStoreProfile(params: {
@@ -26,6 +27,8 @@ export function useSellerStoreProfile(params: {
   accessLinks: StoreAccessLink[];
   savingStoreProfile: boolean;
   creatingAccessLink: boolean;
+  uploadingShopPicture: boolean;
+  handleShopPictureSelected: (files: FileList | null) => Promise<void>;
   saveStoreProfile: () => Promise<void>;
   createAccessLink: () => Promise<void>;
   revokeAccessLink: (token: string) => Promise<void>;
@@ -34,6 +37,7 @@ export function useSellerStoreProfile(params: {
   const [accessLinks, setAccessLinks] = useState<StoreAccessLink[]>([]);
   const [savingStoreProfile, setSavingStoreProfile] = useState(false);
   const [creatingAccessLink, setCreatingAccessLink] = useState(false);
+  const [uploadingShopPicture, setUploadingShopPicture] = useState(false);
 
   useEffect(() => {
     async function load(): Promise<void> {
@@ -47,6 +51,7 @@ export function useSellerStoreProfile(params: {
         storeName: String(data.store.slug || ''),
         displayName: String(data.store.displayName || ''),
         description: String(data.store.description || ''),
+        logoUrl: String(data.store.logoUrl || ''),
       });
       setAccessLinks(Array.isArray(data.accessLinks) ? data.accessLinks : []);
     }
@@ -64,6 +69,7 @@ export function useSellerStoreProfile(params: {
           storeName: storeProfileForm.storeName,
           displayName: storeProfileForm.displayName || undefined,
           description: storeProfileForm.description || undefined,
+          logoUrl: storeProfileForm.logoUrl || undefined,
         }),
       });
       const data = await res.json();
@@ -71,9 +77,11 @@ export function useSellerStoreProfile(params: {
         throw new Error(data.error || SELLER_DASHBOARD_UI.settings.fallbackProfileSaveError);
       }
 
-      if (data?.store?.slug) {
-        setStoreProfileForm((prev) => ({ ...prev, storeName: String(data.store.slug) }));
-      }
+      setStoreProfileForm((prev) => ({
+        ...prev,
+        storeName: String(data?.store?.slug || prev.storeName),
+        logoUrl: String(data?.store?.logoUrl || prev.logoUrl || ''),
+      }));
       params.showSuccess(SELLER_DASHBOARD_UI.settings.profileSaved);
     } catch (err: unknown) {
       const msg = err instanceof Error
@@ -83,7 +91,38 @@ export function useSellerStoreProfile(params: {
     } finally {
       setSavingStoreProfile(false);
     }
-  }, [params, storeProfileForm.description, storeProfileForm.displayName, storeProfileForm.storeName]);
+  }, [
+    params,
+    storeProfileForm.description,
+    storeProfileForm.displayName,
+    storeProfileForm.logoUrl,
+    storeProfileForm.storeName,
+  ]);
+
+  const handleShopPictureSelected = useCallback(async (files: FileList | null): Promise<void> => {
+    const file = files && files.length > 0 ? files[0] : null;
+    if (!file) return;
+
+    try {
+      setUploadingShopPicture(true);
+      const formData = new FormData();
+      formData.set('file', file);
+      const res = await fetch(API_ENDPOINTS.resources.upload, { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok || typeof data.url !== 'string' || !data.url.trim()) {
+        throw new Error(data.error || SELLER_DASHBOARD_UI.settings.shopPictureUploadError);
+      }
+
+      setStoreProfileForm((prev) => ({ ...prev, logoUrl: data.url }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error
+        ? err.message
+        : SELLER_DASHBOARD_UI.settings.shopPictureUploadError;
+      params.showError(msg);
+    } finally {
+      setUploadingShopPicture(false);
+    }
+  }, [params]);
 
   const createAccessLink = useCallback(async (): Promise<void> => {
     try {
@@ -135,6 +174,8 @@ export function useSellerStoreProfile(params: {
     accessLinks,
     savingStoreProfile,
     creatingAccessLink,
+    uploadingShopPicture,
+    handleShopPictureSelected,
     saveStoreProfile,
     createAccessLink,
     revokeAccessLink,

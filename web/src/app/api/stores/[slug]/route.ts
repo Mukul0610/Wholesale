@@ -68,6 +68,15 @@ function parseStoreSlug(rawSlug: string): string | null {
     return parsed.success ? parsed.data : null;
 }
 
+function parseStoreAccessToken(rawToken: string | null): string | null {
+    if (!rawToken) {
+        return null;
+    }
+
+    const parsed = INPUT_SCHEMAS.store.storeAccessTokenQuery.safeParse(rawToken);
+    return parsed.success ? parsed.data : null;
+}
+
 function getViewerPhone(user: { phone?: unknown } | null): string | null {
     if (!user || typeof user.phone !== 'string') return null;
     const trimmed = user.phone.trim();
@@ -178,17 +187,18 @@ async function handleGet(
     request: NextRequest,
     params: Promise<{ slug: string }>,
 ): Promise<NextResponse> {
-    const user = await getAuthUser();
-    if (user?.role !== ROLES.BUYER) {
-        return forbidden('Only buyers can view stores');
-    }
-
     const { slug: rawSlug } = await params;
     const slug = parseStoreSlug(rawSlug);
     if (!slug) return badRequest('Invalid store');
 
+    const user = await getAuthUser();
     const { searchParams } = new URL(request.url);
-    const token = searchParams.get('token');
+    const token = parseStoreAccessToken(searchParams.get('token'));
+    const isBuyer = user?.role === ROLES.BUYER;
+
+    if (!isBuyer && !token) {
+        return forbidden('Only buyers can view stores');
+    }
 
     const seller = await prisma.user.findFirst({
         where: { storeSlug: slug },
@@ -222,8 +232,8 @@ async function handleGet(
         return NextResponse.json({ store: buildStorePayload(seller), products: buildPublicProducts(products) });
     }
 
-    const viewerPhone = getViewerPhone(user);
-    const accessType = await getViewerAccessType({ sellerId: seller.id, viewerPhone });
+    const viewerPhone = isBuyer ? getViewerPhone(user) : null;
+    const accessType = isBuyer ? await getViewerAccessType({ sellerId: seller.id, viewerPhone }) : null;
     const tokenAccess = accessType ? false : await hasTokenAccess({ sellerId: seller.id, token });
     const privateProducts = buildPrivateProducts({ products, accessType, tokenAccess });
 

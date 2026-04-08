@@ -67,14 +67,26 @@ function buildStoreProfileUpdateData(params: {
     storeName: string;
     displayName?: string | null;
     description?: string | null;
+    logoUrl?: string | null;
     slug: string;
-}): { storeSlug: string; storeDisplayName: string; storeDescription: string | null } {
+}): {
+    storeSlug: string;
+    storeDisplayName: string;
+    storeDescription: string | null;
+    storeLogoUrl: string | null;
+} {
     const storeName = params.storeName.trim();
     const maybeDisplayName = params.displayName?.trim();
     const displayName = (maybeDisplayName && maybeDisplayName.length > 0 ? maybeDisplayName : storeName).slice(0, 80);
     const description = params.description?.trim() || null;
+    const logoUrl = params.logoUrl?.trim() || null;
 
-    return { storeSlug: params.slug, storeDisplayName: displayName, storeDescription: description };
+    return {
+        storeSlug: params.slug,
+        storeDisplayName: displayName,
+        storeDescription: description,
+        storeLogoUrl: logoUrl,
+    };
 }
 
 export async function GET(): Promise<NextResponse> {
@@ -146,6 +158,7 @@ async function handlePut(request: NextRequest): Promise<NextResponse> {
         storeName: parsed.data.storeName,
         displayName: parsed.data.displayName,
         description: parsed.data.description,
+        logoUrl: parsed.data.logoUrl,
         slug,
     });
 
@@ -157,6 +170,7 @@ async function handlePut(request: NextRequest): Promise<NextResponse> {
                 storeSlug: true,
                 storeDisplayName: true,
                 storeDescription: true,
+                storeLogoUrl: true,
             },
         });
 
@@ -165,6 +179,7 @@ async function handlePut(request: NextRequest): Promise<NextResponse> {
                 slug: updated.storeSlug,
                 displayName: updated.storeDisplayName,
                 description: updated.storeDescription,
+                logoUrl: updated.storeLogoUrl,
             },
         });
     } catch (error) {

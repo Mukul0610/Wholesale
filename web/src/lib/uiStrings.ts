@@ -258,6 +258,9 @@ export const UI_STRINGS = {
 			storeSettingsSubtitle: 'Control who can see pricing',
 			storeVisibilityLabel: 'Store Visibility',
 			storeProfileTitle: '🏬 Store Profile',
+			shopPictureLabel: 'Shop Picture', shopPictureAlt: 'Shop picture',
+			uploadShopPicture: 'Upload Shop Picture', uploadingShopPicture: 'Uploading Shop Picture...',
+			shopPictureUploadError: 'Shop picture upload failed',
 			storeNameLabel: 'Store Name (URL)',
 			storeNamePlaceholder: 'e.g. new-rai',
 			displayNameLabel: 'Display Name',
@@ -290,11 +293,7 @@ export const UI_STRINGS = {
 			fallbackAccessLinkCreateError: 'Failed to create access link',
 			fallbackAccessLinkRevokeError: 'Failed to revoke access link',
 		},
-		reports: {
-			notImplemented: 'This section is not implemented yet.',
-		},
-		messages: {
-			fallbackSwitchRoleError: 'Failed to switch role',
-		},
+		reports: { notImplemented: 'This section is not implemented yet.' },
+		messages: { fallbackSwitchRoleError: 'Failed to switch role' },
 	},
 } as const;
