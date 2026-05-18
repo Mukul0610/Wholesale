@@ -227,6 +227,9 @@ describe('SellerDashboard branch coverage', () => {
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), {
       target: { value: 'Name' },
     });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), {
+      target: { value: '9876543210' },
+    });
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
     await findByText('customer failed');
 
@@ -314,6 +317,9 @@ describe('SellerDashboard branch coverage', () => {
     await findByText(SELLER_DASHBOARD_UI.customers.newClientProfileTitle);
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), {
       target: { value: 'Customer Z' },
+    });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), {
+      target: { value: '9876543210' },
     });
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
 

@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getAuthUser = vi.fn();
 const userFindMany = vi.fn();
 
-vi.mock('@/lib/auth', () => ({ getAuthUser }));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
@@ -17,17 +15,7 @@ describe('api/stores', () => {
     vi.clearAllMocks();
   });
 
-  it('forbids non-buyers', async () => {
-    getAuthUser.mockResolvedValue({ role: 'SELLER' });
-
-    const { GET } = await import('./route');
-    const res = await GET();
-
-    expect(res.status).toBe(403);
-  });
-
-  it('returns mapped stores for buyers', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER' });
+  it('returns mapped stores for anonymous visitors', async () => {
     userFindMany.mockResolvedValue([
       {
         id: 's1',
@@ -61,7 +49,6 @@ describe('api/stores', () => {
   });
 
   it('returns store profiles even when profile owner role is BUYER', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER' });
     userFindMany.mockResolvedValue([
       {
         id: 's2',
@@ -96,7 +83,6 @@ describe('api/stores', () => {
   });
 
   it('filters out null slugs defensively', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER' });
     userFindMany.mockResolvedValue([
       {
         id: 's2',
@@ -119,7 +105,6 @@ describe('api/stores', () => {
   });
 
   it('returns 500 on unexpected errors', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER' });
     userFindMany.mockRejectedValue(new Error('boom'));
 
     const { GET } = await import('./route');

@@ -259,6 +259,7 @@ export function SellerDashboard(props: {
         message={message}
         switchingRole={switchingRole}
         savingCustomer={customerOnboarding.savingCustomer}
+        editingCustomerId={customerOnboarding.editingCustomerId}
         savingSettings={savingSettings}
         storePublic={storePublic}
         customerName={customerOnboarding.customerName}
@@ -271,6 +272,8 @@ export function SellerDashboard(props: {
         onSetCustomerPhone={customerOnboarding.setCustomerPhone}
         onSetCustomerAddress={customerOnboarding.setCustomerAddress}
         onSetCustomerType={customerOnboarding.setCustomerType}
+        onEditCustomer={customerOnboarding.startEditingCustomer}
+        onCancelCustomerEdit={customerOnboarding.cancelEditingCustomer}
         onCustomerPhotoSelected={(files) => void customerOnboarding.handleCustomerPhotoSelected(files)}
         onSetStorePublic={setStorePublic}
         storeProfileForm={storeProfile.storeProfileForm}

@@ -2,38 +2,51 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
-import { normalizePhone } from '@/lib/phoneOtp';
 import { createAppLogger } from '@/lib/logger';
-import { CUSTOMER_TYPES, ROLES } from '@/lib/constants';
+import { INPUT_SCHEMAS, ROLES, UI_STRINGS } from '@/lib/constants';
 
 const logger = createAppLogger('api.customers');
+const UI = UI_STRINGS.dashboardSeller.customers;
 
-function normalizeCustomerType(value: unknown): 'CASH' | 'BORROWER' {
-    const v = typeof value === 'string' ? value.trim().toUpperCase() : '';
-    return v === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH;
+type ZodFieldErrorMap = Record<string, string[] | undefined>;
+type FlattenableCustomerValidationError = { flatten: () => { fieldErrors: ZodFieldErrorMap } };
+
+function getCustomerValidationError(error: FlattenableCustomerValidationError): string {
+    const fieldErrors = error.flatten().fieldErrors;
+    if (fieldErrors.phone?.length) return UI.customerPhoneInvalid;
+    if (fieldErrors.name?.length) return UI.customerNameRequired;
+    return UI.fallbackSaveError;
 }
 
-type CustomerInput = {
-    name: string;
-    phone: string | null;
-    address: string | null;
-    type: 'CASH' | 'BORROWER';
-    photoUrl: string | null;
-};
+type ParsedCustomerInput =
+    | {
+        ok: true;
+        data: {
+            name: string;
+            phone: string;
+            address: string | null;
+            type: 'CASH' | 'BORROWER';
+            photoUrl: string | null;
+        };
+    }
+    | { ok: false; message: string };
 
-function parseCustomerInput(body: unknown): CustomerInput {
-    const source = (typeof body === 'object' && body !== null) ? body as Record<string, unknown> : {};
-    const name = typeof source.name === 'string' ? source.name.trim() : '';
-    const phone = normalizePhone(source.phone);
-    const address = typeof source.address === 'string' ? source.address.trim() : '';
-    const photoUrl = typeof source.photoUrl === 'string' ? source.photoUrl.trim() : '';
+function parseCustomerInput(body: unknown): ParsedCustomerInput {
+    const parsed = INPUT_SCHEMAS.customer.upsertBody.safeParse(body);
+    if (!parsed.success) {
+        return { ok: false, message: getCustomerValidationError(parsed.error) };
+    }
 
+    const data = parsed.data;
     return {
-        name,
-        phone: phone || null,
-        address: address || null,
-        type: normalizeCustomerType(source.type),
-        photoUrl: photoUrl || null,
+        ok: true,
+        data: {
+            name: data.name,
+            phone: data.phone,
+            address: data.address?.trim() ? data.address.trim() : null,
+            type: data.type,
+            photoUrl: data.photoUrl?.trim() ? data.photoUrl.trim() : null,
+        },
     };
 }
 
@@ -64,19 +77,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         }
 
         const input = parseCustomerInput(await request.json());
+        if (!input.ok) {
+            return NextResponse.json({ error: input.message }, { status: 400 });
+        }
 
-        if (!input.name) {
-            return NextResponse.json({ error: 'Customer name is required' }, { status: 400 });
+        const existingCustomer = await prisma.customer.findFirst({
+            where: {
+                sellerId: user.userId,
+                phone: input.data.phone,
+            },
+            select: { id: true },
+        });
+
+        if (existingCustomer) {
+            return NextResponse.json({ error: UI.customerPhoneAlreadyExists }, { status: 409 });
         }
 
         const customer = await prisma.customer.create({
             data: {
                 sellerId: user.userId,
-                name: input.name,
-                phone: input.phone,
-                address: input.address,
-                type: input.type,
-                photoUrl: input.photoUrl,
+                name: input.data.name,
+                phone: input.data.phone,
+                address: input.data.address,
+                type: input.data.type,
+                photoUrl: input.data.photoUrl,
             },
         });
 

@@ -16,6 +16,8 @@ export const CUSTOMER_TYPES = {
 	BORROWER: 'BORROWER',
 } as const;
 
+export const CUSTOMER_PHONE_REGEX = /^\d{10}$/;
+
 export const ORDER_STATUSES = {
 	PENDING: 'PENDING',
 	CONFIRMED: 'CONFIRMED',
@@ -110,10 +112,42 @@ export const INPUT_SCHEMAS = {
 			storeName: z.string().trim().min(1).max(60),
 			displayName: z.string().trim().max(80).optional(),
 			description: z.string().trim().max(300).optional(),
-			logoUrl: z.string().trim().url().max(2048).optional(),
+			logoUrl: z.preprocess((v) => {
+				if (typeof v !== 'string') return v;
+				const t = v.trim();
+				return t.length === 0 ? undefined : t;
+			}, z.union([z.string().url().max(2048), z.string().regex(/^\//).max(2048)]).optional()),
 		}),
 		storeSlugParam: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
 		storeAccessTokenQuery: z.string().trim().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/),
+	},
+	customer: {
+		upsertBody: z.object({
+			name: z.string().trim().min(1),
+			phone: z.preprocess(
+				(value) => {
+					if (typeof value !== 'string') return value;
+					const digitsOnly = value.replace(/\D/g, '');
+					if (digitsOnly.length <= 10) return digitsOnly;
+					return digitsOnly.slice(-10);
+				},
+				z.string().regex(CUSTOMER_PHONE_REGEX),
+			),
+			address: z.string().trim().optional(),
+			type: z.preprocess(
+				(value) => (typeof value === 'string' ? value.trim().toUpperCase() : value),
+				z.enum([CUSTOMER_TYPES.CASH, CUSTOMER_TYPES.BORROWER]),
+			).default(CUSTOMER_TYPES.CASH),
+			photoUrl: z.preprocess(
+				(value) => {
+					if (typeof value !== 'string') return value;
+					const trimmed = value.trim();
+					return trimmed.length === 0 ? undefined : trimmed;
+				},
+				z.string().url().max(2048).optional(),
+			),
+		}),
+		customerIdParam: z.string().trim().min(1),
 	},
 } as const;
 

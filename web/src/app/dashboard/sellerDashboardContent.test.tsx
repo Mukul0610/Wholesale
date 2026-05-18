@@ -39,6 +39,7 @@ function createBaseProps() {
     message: { type: '' as const, text: '' },
     switchingRole: false,
     savingCustomer: false,
+    editingCustomerId: null,
     savingSettings: false,
     storePublic: false,
     customerName: '',
@@ -51,6 +52,8 @@ function createBaseProps() {
     onSetCustomerPhone: vi.fn(),
     onSetCustomerAddress: vi.fn(),
     onSetCustomerType: vi.fn(),
+    onEditCustomer: vi.fn(),
+    onCancelCustomerEdit: vi.fn(),
     onCustomerPhotoSelected: vi.fn(),
     onSetStorePublic: vi.fn(),
     storeProfileForm: {
@@ -159,7 +162,16 @@ describe('SellerDashboardContent', () => {
       <SellerDashboardContent
         {...props}
         section="customers"
-        customers={[{ id: 'c1' } as never]}
+        customers={[
+          {
+            id: 'c1',
+            name: 'Cust One',
+            type: 'CASH' as const,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            phone: '+91 9000000000',
+            address: 'Area 51',
+          },
+        ]}
       />,
     );
     fireEvent.change(customersView.getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), {
@@ -177,7 +189,7 @@ describe('SellerDashboardContent', () => {
       target: { files: [photo] },
     });
 
-    fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.cash));
+    fireEvent.click(customersView.getAllByText(SELLER_DASHBOARD_UI.customers.cash)[0]);
     fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.borrower));
     fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.saveCustomer));
 
@@ -187,6 +199,10 @@ describe('SellerDashboardContent', () => {
     expect(props.onSetCustomerType).toHaveBeenCalled();
     expect(props.onCustomerPhotoSelected).toHaveBeenCalled();
     expect(props.onSaveCustomer).toHaveBeenCalled();
+    expect(customersView.getByText(SELLER_DASHBOARD_UI.customers.listTitle)).toBeTruthy();
+    expect(customersView.getByText('Cust One')).toBeTruthy();
+    fireEvent.click(customersView.getByText(SELLER_DASHBOARD_UI.customers.editCustomer));
+    expect(props.onEditCustomer).toHaveBeenCalled();
 
     const settingsView = render(<SellerDashboardContent {...props} section="settings" />);
     fireEvent.click(settingsView.getByText(SELLER_DASHBOARD_UI.settings.privateMode));

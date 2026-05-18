@@ -19,6 +19,7 @@ type ContentProps = {
     message: { type: 'error' | 'success' | ''; text: string };
     switchingRole: boolean;
     savingCustomer: boolean;
+    editingCustomerId: string | null;
     savingSettings: boolean;
     storePublic: boolean;
     customerName: string;
@@ -31,6 +32,8 @@ type ContentProps = {
     onSetCustomerPhone: (value: string) => void;
     onSetCustomerAddress: (value: string) => void;
     onSetCustomerType: (value: 'CASH' | 'BORROWER') => void;
+    onEditCustomer: (customer: Customer) => void;
+    onCancelCustomerEdit: () => void;
     onCustomerPhotoSelected: (files: FileList | null) => void;
     onSetStorePublic: (value: boolean) => void;
     storeProfileForm: StoreProfileForm;
@@ -145,11 +148,15 @@ function CustomersSection(props: ContentProps): React.JSX.Element {
             customerPhotoUrl={props.customerPhotoUrl}
             uploadingCustomerPhoto={props.uploadingCustomerPhoto}
             savingCustomer={props.savingCustomer}
+            editingCustomerId={props.editingCustomerId}
             customersCount={props.customers.length}
+            customers={props.customers}
             onSetCustomerName={props.onSetCustomerName}
             onSetCustomerPhone={props.onSetCustomerPhone}
             onSetCustomerAddress={props.onSetCustomerAddress}
             onSetCustomerType={props.onSetCustomerType}
+            onEditCustomer={props.onEditCustomer}
+            onCancelCustomerEdit={props.onCancelCustomerEdit}
             onCustomerPhotoSelected={props.onCustomerPhotoSelected}
             onSaveCustomer={props.onSaveCustomer}
         />

@@ -20,10 +20,6 @@ type StoreSeller = {
     storeBannerUrl: string | null;
 };
 
-function forbidden(message: string): NextResponse {
-    return NextResponse.json({ error: message }, { status: 403 });
-}
-
 function badRequest(message: string): NextResponse {
     return NextResponse.json({ error: message }, { status: 400 });
 }
@@ -44,36 +40,8 @@ function computePrivateStorePrice(params: {
             : (params.profitCash ?? 0);
     return params.basePrice + add;
 }
-
-async function hasTokenAccess(params: { sellerId: string; token: string | null }): Promise<boolean> {
-    if (!params.token) {
-        return false;
-    }
-
-    const parsed = INPUT_SCHEMAS.store.storeAccessTokenQuery.safeParse(params.token);
-    if (!parsed.success || !parsed.data) {
-        return false;
-    }
-
-    const link = await prisma.storeAccessLink.findFirst({
-        where: { sellerId: params.sellerId, token: parsed.data, revokedAt: null },
-        select: { token: true },
-    });
-
-    return Boolean(link);
-}
-
 function parseStoreSlug(rawSlug: string): string | null {
     const parsed = INPUT_SCHEMAS.store.storeSlugParam.safeParse(rawSlug);
-    return parsed.success ? parsed.data : null;
-}
-
-function parseStoreAccessToken(rawToken: string | null): string | null {
-    if (!rawToken) {
-        return null;
-    }
-
-    const parsed = INPUT_SCHEMAS.store.storeAccessTokenQuery.safeParse(rawToken);
     return parsed.success ? parsed.data : null;
 }
 
@@ -136,7 +104,6 @@ function buildPrivateProducts<
 >(params: {
     products: T[];
     accessType: AccessType | null;
-    tokenAccess: boolean;
 }): Array<T & { priceVisible: boolean; priceMode: string | null; price: number }> {
     return params.products.map((p) => {
         if (params.accessType) {
@@ -153,15 +120,6 @@ function buildPrivateProducts<
             };
         }
 
-        if (params.tokenAccess) {
-            return {
-                ...p,
-                priceVisible: true,
-                price: p.price,
-                priceMode: PRICE_MODES.BASE,
-            };
-        }
-
         return {
             ...p,
             priceVisible: false,
@@ -175,8 +133,9 @@ export async function GET(
     request: NextRequest,
     { params }: { params: Promise<{ slug: string }> },
 ): Promise<NextResponse> {
+    void request;
     try {
-        return await handleGet(request, params);
+        return await handleGet(params);
     } catch (error) {
         logger.error('Stores slug GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
@@ -184,7 +143,6 @@ export async function GET(
 }
 
 async function handleGet(
-    request: NextRequest,
     params: Promise<{ slug: string }>,
 ): Promise<NextResponse> {
     const { slug: rawSlug } = await params;
@@ -192,13 +150,7 @@ async function handleGet(
     if (!slug) return badRequest('Invalid store');
 
     const user = await getAuthUser();
-    const { searchParams } = new URL(request.url);
-    const token = parseStoreAccessToken(searchParams.get('token'));
     const isBuyer = user?.role === ROLES.BUYER;
-
-    if (!isBuyer && !token) {
-        return forbidden('Only buyers can view stores');
-    }
 
     const seller = await prisma.user.findFirst({
         where: { storeSlug: slug },
@@ -234,8 +186,7 @@ async function handleGet(
 
     const viewerPhone = isBuyer ? getViewerPhone(user) : null;
     const accessType = isBuyer ? await getViewerAccessType({ sellerId: seller.id, viewerPhone }) : null;
-    const tokenAccess = accessType ? false : await hasTokenAccess({ sellerId: seller.id, token });
-    const privateProducts = buildPrivateProducts({ products, accessType, tokenAccess });
+    const privateProducts = buildPrivateProducts({ products, accessType });
 
     return NextResponse.json({ store: buildStorePayload(seller), products: privateProducts });
 }

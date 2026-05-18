@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createAppLogger } from '@/lib/logger';
-import { ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.stores');
 
@@ -21,11 +19,6 @@ type StoreSellerRecord = {
 
 export async function GET(): Promise<NextResponse> {
     try {
-        const user = await getAuthUser();
-        if (user?.role !== ROLES.BUYER) {
-            return NextResponse.json({ error: 'Only buyers can view stores' }, { status: 403 });
-        }
-
         const sellers = (await prisma.user.findMany({
             where: {
                 storeSlug: { not: null },

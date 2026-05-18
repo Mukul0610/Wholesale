@@ -104,6 +104,7 @@ function createFetchMock(options?: {
     const successByKey: Record<string, boolean> = {
       'POST /api/upload': true,
       'POST /api/customers': options?.customerSaveOk ?? true,
+      'PUT /api/customers/c1': options?.customerSaveOk ?? true,
       'GET /api/seller/settings': true,
       'PUT /api/seller/settings': options?.settingsSaveOk ?? true,
       'GET /api/seller/store': true,
@@ -113,6 +114,7 @@ function createFetchMock(options?: {
     const successPayloadByKey: Record<string, unknown> = {
       'POST /api/upload': { url: 'https://example.com/customer.jpg' },
       'POST /api/customers': { id: 'c9' },
+      'PUT /api/customers/c1': { id: 'c1' },
       'GET /api/seller/settings': { settings: { storePublic: false } },
       'PUT /api/seller/settings': { settings: { storePublic: true } },
       'GET /api/seller/store': { store: { slug: 'new-rai', displayName: 'New Rai', description: 'desc', logoUrl: 'https://example.com/shop-current.png' }, accessLinks: [{ token: 't1', createdAt: 'x', revokedAt: null }] },
@@ -251,7 +253,7 @@ describe('SellerDashboard', () => {
     await findByText(SELLER_DASHBOARD_UI.customers.customerNameRequired);
 
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.namePlaceholder), { target: { value: 'Cust A' } });
-    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), { target: { value: '+91 9999999999' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.phonePlaceholder), { target: { value: '9999999999' } });
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.customers.addressPlaceholder), { target: { value: 'Warehouse Road' } });
     fireEvent.change((document.querySelector('[data-testid="customer-photo-input"]') as HTMLInputElement), {
       target: { files: [new File(['x'], 'customer.png', { type: 'image/png' })] },
@@ -274,7 +276,7 @@ describe('SellerDashboard', () => {
     const customerPayload = JSON.parse(String(customerPostCall?.[1]?.body));
     expect(customerPayload).toMatchObject({
       name: 'Cust A',
-      phone: '+91 9999999999',
+      phone: '9999999999',
       address: 'Warehouse Road',
       photoUrl: 'https://example.com/customer.jpg',
       type: 'CASH',
