@@ -149,6 +149,10 @@ export const INPUT_SCHEMAS = {
 		}),
 		customerIdParam: z.string().trim().min(1),
 	},
+	product: {
+		productIdParam: z.string().trim().min(1),
+		productUpdateBody: z.object({}).catchall(z.unknown()),
+	},
 } as const;
 
 export function formatUiString(template: string, values: Record<string, string | number>): string {

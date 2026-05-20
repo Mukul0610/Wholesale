@@ -72,3 +72,23 @@ describe('INPUT_SCHEMAS.customer.upsertBody', () => {
     expect(parsed.success).toBe(true);
   });
 });
+
+describe('INPUT_SCHEMAS.store.sellerProfilePutBody', () => {
+  it('accepts relative logoUrl and trims whitespace', () => {
+    const parsed = INPUT_SCHEMAS.store.sellerProfilePutBody.parse({
+      storeName: 'new-rai',
+      logoUrl: ' /uploads/logo.png ',
+    });
+
+    expect(parsed.logoUrl).toBe('/uploads/logo.png');
+  });
+
+  it('drops empty logoUrl to undefined', () => {
+    const parsed = INPUT_SCHEMAS.store.sellerProfilePutBody.parse({
+      storeName: 'new-rai',
+      logoUrl: '   ',
+    });
+
+    expect(parsed.logoUrl).toBeUndefined();
+  });
+});

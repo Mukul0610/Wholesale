@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UI_STRINGS } from '@/lib/constants';
 
 const getAuthUser = vi.fn();
 const findFirst = vi.fn();
@@ -96,6 +97,21 @@ describe('api/customers/[id]', () => {
         type: 'BORROWER',
       }),
     }));
+  });
+
+  it('PUT requires customer name when phone is valid', async () => {
+    getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
+    findFirst.mockResolvedValueOnce({ id: 'c1' });
+    const { PUT } = await import('./route');
+
+    const res = await PUT(
+      { json: vi.fn().mockResolvedValue({ phone: '9876543210', type: 'CASH' }) } as never,
+      { params: Promise.resolve({ id: 'c1' }) },
+    );
+
+    expect(res.status).toBe(400);
+    const payload = await res.json();
+    expect(payload.error).toBe(UI_STRINGS.dashboardSeller.customers.customerNameRequired);
   });
 
   it('PUT returns 500 on unexpected errors', async () => {

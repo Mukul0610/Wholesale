@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UI_STRINGS } from '@/lib/constants';
 
@@ -228,5 +228,76 @@ describe('store/[slug] page', () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/stores/new-rai');
     });
+  });
+
+  it('filters and sorts storefront products', async () => {
+    useParams.mockReturnValue({ slug: 'new-rai' });
+    useSearchParams.mockReturnValue({ get: () => null });
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        store: {
+          sellerId: 's1',
+          sellerName: 'Seller',
+          slug: 'new-rai',
+          displayName: 'New Rai',
+          description: null,
+          logoUrl: null,
+          bannerUrl: null,
+          storePublic: true,
+        },
+        products: [
+          {
+            id: 'p1',
+            name: 'Alpha Boot',
+            unit: 'pair',
+            price: 10,
+            priceVisible: true,
+            stock: 5,
+            category: { id: 'c1', name: 'Boots' },
+          },
+          {
+            id: 'p2',
+            name: 'Beta Boot',
+            unit: 'pair',
+            price: 12,
+            priceVisible: true,
+            stock: 2,
+            category: { id: 'c1', name: 'Boots' },
+          },
+          {
+            id: 'p3',
+            name: 'Zeta Sandal',
+            unit: 'pair',
+            price: 8,
+            priceVisible: true,
+            stock: 9,
+            category: { id: 'c2', name: 'Sandals' },
+          },
+        ],
+      }),
+    })));
+
+    const { default: StorefrontPage } = await import('./page');
+    const { container, findByText, getByLabelText, queryByText } = render(<StorefrontPage />);
+
+    await findByText('Alpha Boot');
+
+    fireEvent.change(getByLabelText(UI_STRINGS.storefront.searchLabel), { target: { value: 'beta' } });
+    await findByText('Beta Boot');
+    expect(queryByText('Alpha Boot')).toBeNull();
+
+    fireEvent.change(getByLabelText(UI_STRINGS.storefront.searchLabel), { target: { value: '' } });
+    fireEvent.change(getByLabelText(UI_STRINGS.storefront.categoryLabel), { target: { value: 'c1' } });
+    await findByText('Alpha Boot');
+    expect(queryByText('Zeta Sandal')).toBeNull();
+
+    fireEvent.change(getByLabelText(UI_STRINGS.storefront.sortLabel), { target: { value: 'name-desc' } });
+    const names = Array.from(container.querySelectorAll('.product-card-name')).map((node) => node.textContent);
+    expect(names).toEqual(['Beta Boot', 'Alpha Boot']);
+
+    fireEvent.change(getByLabelText(UI_STRINGS.storefront.searchLabel), { target: { value: 'missing' } });
+    await findByText(UI_STRINGS.storefront.noProducts);
   });
 });

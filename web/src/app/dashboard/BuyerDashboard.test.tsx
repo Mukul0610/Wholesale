@@ -139,6 +139,25 @@ describe('BuyerDashboard', () => {
     });
   });
 
+  it('falls back to default switch-role error for non-Error throws', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/stores') return { ok: true, json: async () => ({ stores: [] }) };
+      if (url === '/api/orders' && !init) return { ok: true, json: async () => ({ orders: [] }) };
+      if (url === '/api/auth/switch-role') throw 'boom';
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    Object.defineProperty(window, 'location', { value: { href: '' }, writable: true });
+
+    const { findByText, getByText } = render(
+      <BuyerDashboard initialUser={{ userId: 'b1', name: 'Buyer', role: 'BUYER', email: 'b@example.com' }} />,
+    );
+
+    await findByText(BUYER_DASHBOARD_UI.stores.emptyTitle);
+    fireEvent.click(getByText(BUYER_DASHBOARD_UI.nav.switchToSeller));
+    await findByText(BUYER_DASHBOARD_UI.messages.fallbackSwitchRoleError);
+  });
+
   it('renders populated orders table', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/stores') return { ok: true, json: async () => ({ stores: [] }) };

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { UI_STRINGS } from '@/lib/constants';
 
 const getAuthUser = vi.fn();
 const findMany = vi.fn();
@@ -104,6 +105,17 @@ describe('api/customers', () => {
 
     const payload = await res.json();
     expect(payload.error).toBe('Failed to save customer');
+  });
+
+  it('POST requires customer name when phone is valid', async () => {
+    getAuthUser.mockResolvedValue({ role: 'SELLER', userId: 's1' });
+    const { POST } = await import('./route');
+
+    const res = await POST({ json: vi.fn().mockResolvedValue({ phone: '9876543210', type: 'CASH' }) } as never);
+    expect(res.status).toBe(400);
+
+    const payload = await res.json();
+    expect(payload.error).toBe(UI_STRINGS.dashboardSeller.customers.customerNameRequired);
   });
 
   it('POST rejects duplicate phone number for seller', async () => {

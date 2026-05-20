@@ -201,4 +201,40 @@ describe('useSellerStoreProfile', () => {
         await waitFor(() => expect(showError).toHaveBeenCalledWith(UI.fallbackAccessLinkRevokeError));
         expect(showSuccess).not.toHaveBeenCalled();
     });
+
+    it('ignores empty shop picture selections', async () => {
+        const fetchMock = vi.fn(async () => jsonResponse(true, {
+            store: { slug: 'new-rai', displayName: '', description: '', logoUrl: '' },
+            accessLinks: [],
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const { getByTestId } = render(
+            <Harness enabled showError={vi.fn()} showSuccess={vi.fn()} />,
+        );
+
+        fireEvent.change(getByTestId('shop-picture-input'), {
+            target: { files: [] },
+        });
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    });
+
+    it('skips access link insertion when token is missing', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(jsonResponse(true, {
+                store: { slug: 'new-rai', displayName: '', description: '', logoUrl: '' },
+                accessLinks: [{ token: 'token1234', createdAt: 'x', revokedAt: null }],
+            }))
+            .mockResolvedValueOnce(jsonResponse(true, { accessLink: { createdAt: 'x', revokedAt: null } }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const { getByTestId, getByText } = render(
+            <Harness enabled showError={vi.fn()} showSuccess={vi.fn()} />,
+        );
+
+        await waitFor(() => expect(getByTestId('linksCount').textContent).toBe('1'));
+        fireEvent.click(getByText('create'));
+        await waitFor(() => expect(getByTestId('linksCount').textContent).toBe('1'));
+    });
 });

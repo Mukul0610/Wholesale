@@ -116,3 +116,7 @@ export interface StorefrontResponse {
     store: StoreProfile;
     products: Product[];
 }
+
+export interface ProductDetailResponse {
+    product: Product;
+}

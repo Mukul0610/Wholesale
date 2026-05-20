@@ -233,6 +233,7 @@ describe('api/stores/[slug]', () => {
     expect(customerFindFirst).not.toHaveBeenCalled();
   });
 
+
   it('private store hides prices when no access and no token', async () => {
     getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
     userFindFirst.mockResolvedValue({

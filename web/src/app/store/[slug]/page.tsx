@@ -2,32 +2,25 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { API_ENDPOINTS, UI_STRINGS, formatUiString } from '@/lib/constants';
+import { API_ENDPOINTS } from '@/lib/constants';
 import type { StorefrontResponse } from '@/lib/types';
+import {
+    ALL_CATEGORY,
+    SORT_KEYS,
+    SORT_OPTIONS,
+    STOREFRONT_UI,
+    StorefrontFilters,
+    StorefrontHeader,
+    StorefrontProductGrid,
+    buildCategoryOptions,
+    matchesCategory,
+    matchesSearch,
+    sortProducts,
+    type SortKey,
+} from './storefrontHelpers';
 
-const UI = UI_STRINGS.storefront ?? {
-    storeNotFound: 'Store not found',
-    fallbackLoadError: 'Failed to load store',
-    productsTitle: 'Products',
-    lockedPrice: 'Price hidden',
-};
-
+const UI = STOREFRONT_UI;
 const STORES_ENDPOINT = API_ENDPOINTS.stores;
-
-function getProductPreviewImage(product: { image?: string | null; images?: string[] }): string | null {
-    if (typeof product.image === 'string' && product.image.trim().length > 0) {
-        return product.image;
-    }
-
-    if (Array.isArray(product.images) && product.images.length > 0) {
-        const first = product.images[0];
-        if (typeof first === 'string' && first.trim().length > 0) {
-            return first;
-        }
-    }
-
-    return null;
-}
 
 export default function StorefrontPage(): React.JSX.Element {
     const params = useParams<{ slug: string }>();
@@ -39,6 +32,9 @@ export default function StorefrontPage(): React.JSX.Element {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [data, setData] = useState<StorefrontResponse | null>(null);
+    const [search, setSearch] = useState('');
+    const [category, setCategory] = useState(ALL_CATEGORY);
+    const [sortKey, setSortKey] = useState<SortKey>(SORT_KEYS.nameAsc);
 
     const url = useMemo(() => {
         if (!slug) {
@@ -92,6 +88,20 @@ export default function StorefrontPage(): React.JSX.Element {
         void load();
     }, [url]);
 
+    const products = useMemo(() => data?.products ?? [], [data]);
+    const normalizedSearch = search.trim().toLowerCase();
+    const sortOptions = SORT_OPTIONS;
+    const categoryOptions = useMemo(
+        () => buildCategoryOptions(products),
+        [products],
+    );
+    const filteredProducts = useMemo(() => {
+        const filtered = products.filter(
+            (product) => matchesSearch(product, normalizedSearch) && matchesCategory(product, category),
+        );
+        return sortProducts(filtered, sortKey);
+    }, [category, normalizedSearch, products, sortKey]);
+
     if (loading) {
         return (
             <div className="loading" style={{ minHeight: '100vh' }}>
@@ -116,53 +126,21 @@ export default function StorefrontPage(): React.JSX.Element {
         );
     }
 
-    const storeTitle = data.store.displayName || data.store.slug || data.store.sellerName;
-
     return (
         <div className="container fade-in" style={{ paddingTop: '1rem' }}>
-            <div className="flex-between mb-3">
-                <div>
-                    <h1 className="page-title">{storeTitle}</h1>
-                    {data.store.description && (
-                        <div style={{ opacity: 0.8, marginTop: '0.25rem' }}>{data.store.description}</div>
-                    )}
-                </div>
-            </div>
-
+            <StorefrontHeader store={data.store} />
             <h2 style={{ marginTop: '1rem' }}>{UI.productsTitle}</h2>
-
-            <div className="product-grid" style={{ marginTop: '1rem' }}>
-                {data.products.map((product) => {
-                    const previewImage = getProductPreviewImage(product);
-
-                    return (
-                    <div key={product.id} className="product-card">
-                        {previewImage ? (
-                            <div className="product-card-image" style={{ padding: 0, overflow: 'hidden' }}>
-                                <img
-                                    src={previewImage}
-                                    alt={product.name}
-                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                />
-                            </div>
-                        ) : (
-                            <div className="product-card-image">{product.category?.icon || '📦'}</div>
-                        )}
-                        <div className="product-card-body">
-                            <div className="product-card-name">{product.name}</div>
-                            <div className="product-card-price">
-                                {product.priceVisible
-                                    ? formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
-                                        price: product.price.toLocaleString(),
-                                        unit: product.unit,
-                                    })
-                                    : UI.lockedPrice}
-                            </div>
-                        </div>
-                    </div>
-                    );
-                })}
-            </div>
+            <StorefrontFilters
+                search={search}
+                category={category}
+                sortKey={sortKey}
+                categoryOptions={categoryOptions}
+                sortOptions={sortOptions}
+                onSearchChange={setSearch}
+                onCategoryChange={setCategory}
+                onSortChange={setSortKey}
+            />
+            <StorefrontProductGrid products={filteredProducts} />
         </div>
     );
 }
