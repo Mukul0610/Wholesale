@@ -226,12 +226,10 @@ function ProductImageGallery({
 /* ── Price ─────────────────────────────────────────────────── */
 
 function ProductPrice({ product }: { product: ProductDetail }): React.JSX.Element {
-    const content = product.priceVisible
-        ? formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
-              price: product.price.toLocaleString(),
-              unit: product.unit,
-          })
-        : UI.lockedPrice;
+    const content = formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
+        price: product.price.toLocaleString(),
+        unit: product.unit,
+    });
 
     return <div className="product-detail-price">{content}</div>;
 }
@@ -273,8 +271,18 @@ function ProductSpecs({ product }: { product: ProductDetail }): React.JSX.Elemen
 
     if (product.material) specs.push({ label: 'Material', value: product.material });
     if (product.soleType) specs.push({ label: 'Sole Type', value: product.soleType });
-    if (product.weight) specs.push({ label: 'Weight', value: product.weight });
-    if (product.origin) specs.push({ label: 'Origin', value: product.origin });
+    if (product.targetAudience) {
+        const labels: Record<string, string> = {
+            GIRL_KIDS: 'Girl Kids',
+            BOY_KIDS: 'Boy Kids',
+            GIRL_ADULT: 'Girl Adult',
+            BOY_ADULT: 'Boy Adult',
+        };
+        specs.push({ label: 'Target Audience', value: labels[product.targetAudience] || product.targetAudience });
+    }
+    if (product.sizeStart && product.sizeEnd) {
+        specs.push({ label: 'Size Range', value: `${product.sizeStart} - ${product.sizeEnd}` });
+    }
     if (product.sku) specs.push({ label: 'SKU', value: product.sku });
 
     if (specs.length === 0) return null;
@@ -321,41 +329,72 @@ function ProductArticles({
             {product.variants.map((variant) => {
                 const lightboxIndex = variant.image ? allImages.indexOf(variant.image) : -1;
 
+                const displayPrice = variant.price ?? product.price;
+                const displayUnit = variant.unit || product.unit;
+                const displayMinOrder = variant.minOrder ?? product.minOrder;
+                const displaySku = variant.sku || product.sku;
+                const displayAudience = variant.targetAudience || product.targetAudience;
+
+                // Format audience string nicely
+                const audienceMap: Record<string, string> = {
+                    'GIRL_KIDS': 'Girls',
+                    'BOY_KIDS': 'Boys',
+                    'GIRL_ADULT': 'Women',
+                    'BOY_ADULT': 'Men'
+                };
+                const formattedAudience = displayAudience ? (audienceMap[displayAudience] || displayAudience) : null;
+
                 return (
-                    <div key={variant.id} className="product-article-card">
+                    <div key={variant.id} className="product-article-card" style={{ display: 'flex', gap: '1rem', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '12px', marginBottom: '1rem' }}>
                         <div
                             className="product-article-image"
                             onClick={() => {
                                 if (lightboxIndex >= 0) onOpenLightbox(lightboxIndex);
                             }}
+                            style={{ flexShrink: 0, width: '100px', height: '100px', borderRadius: '8px', overflow: 'hidden', cursor: lightboxIndex >= 0 ? 'pointer' : 'default' }}
                         >
                             {variant.image ? (
-                                <img src={variant.image} alt={variant.name} />
+                                <img src={variant.image} alt={variant.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             ) : (
-                                <div className="placeholder-icon">📷</div>
+                                <div className="placeholder-icon" style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface-color)', color: 'var(--text-secondary)' }}>📷</div>
                             )}
                         </div>
 
-                        <div className="product-article-body">
-                            <div className="product-article-name">{variant.name}</div>
+                        <div className="product-article-body" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                            <div className="product-article-name" style={{ fontSize: '1.1rem', fontWeight: 600 }}>{variant.name}</div>
 
-                            <div className="product-article-stock">
-                                <span
-                                    className={`stock-dot ${variant.stock > 0 ? 'in-stock' : 'out-of-stock'}`}
-                                />
-                                {formatUiString(UI.variantItemTemplate, {
-                                    name: '',
-                                    count: variant.stock,
-                                }).replace('—', '').trim()}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.25rem' }}>
+                                <div style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '1.1rem' }}>
+                                    ${Number(displayPrice).toLocaleString()} <span style={{ fontWeight: 400, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>/ {displayUnit}</span>
+                                </div>
+                                <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                                    Min. Order: <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{displayMinOrder} {displayUnit}s</span>
+                                </div>
                             </div>
 
-                            {variant.sizes && variant.sizes.length > 0 && (
-                                <div className="product-article-sizes">
-                                    {variant.sizes.map((size) => (
-                                        <span key={size} className="size-chip">
-                                            {size}
+                            <div className="product-article-stock" style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.25rem', fontSize: '0.9rem' }}>
+                                {formattedAudience && (
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-secondary)' }}>
+                                        • Target: <span style={{ color: 'var(--text-primary)' }}>{formattedAudience}</span>
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Show sizes either from the old sizes array OR the new sizeStart/sizeEnd fields */}
+                            {(variant.sizes?.length > 0 || (variant.sizeStart && variant.sizeEnd)) && (
+                                <div className="product-article-sizes" style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Sizes:</span>
+                                    {variant.sizeStart && variant.sizeEnd ? (
+                                        <span className="size-chip" style={{ background: 'var(--surface-color)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.85rem' }}>
+                                            {variant.sizeStart} - {variant.sizeEnd}
                                         </span>
-                                    ))}
+                                    ) : (
+                                        variant.sizes.map((size) => (
+                                            <span key={size} className="size-chip" style={{ background: 'var(--surface-color)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.85rem' }}>
+                                                {size}
+                                            </span>
+                                        ))
+                                    )}
                                 </div>
                             )}
                         </div>

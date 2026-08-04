@@ -174,7 +174,7 @@ describe('SellerDashboard branch coverage', () => {
     vi.stubGlobal('fetch', fetchMock);
     Object.defineProperty(window, 'location', { value: { href: '' }, writable: true });
 
-    const { findByText, getByText, rerender, getByPlaceholderText } = render(
+    const { findByText, getByText, rerender, getByPlaceholderText, getAllByText } = render(
       <SellerDashboard
         user={{ userId: 's1', email: 's@example.com', name: 'Seller', role: 'SELLER' }}
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
@@ -202,6 +202,14 @@ describe('SellerDashboard branch coverage', () => {
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.productNamePlaceholder), {
       target: { value: 'Prod X' },
     });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.descriptionPlaceholder), {
+      target: { value: 'Desc' },
+    });
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.nextStep));
+
+    const addVariationBtns = getAllByText(SELLER_DASHBOARD_UI.products.addVariation);
+    fireEvent.click(addVariationBtns[0]);
+
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.basePricePlaceholder), {
       target: { value: '100' },
     });
@@ -275,6 +283,7 @@ describe('SellerDashboard branch coverage', () => {
     await findByText(SELLER_DASHBOARD_UI.products.basicInfoTitle);
     expect(getByDisplayValue('Edit Me')).toBeTruthy();
 
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.nextStep));
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
     await findByText(SELLER_DASHBOARD_UI.products.successUpdated);
   });

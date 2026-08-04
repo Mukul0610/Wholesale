@@ -5,16 +5,18 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { API_ENDPOINTS } from '@/lib/constants';
 import type { StorefrontResponse } from '@/lib/types';
 import {
-    ALL_CATEGORY,
+    ALL_AUDIENCE,
+    ALL_SIZE,
     SORT_KEYS,
     SORT_OPTIONS,
     STOREFRONT_UI,
     StorefrontFilters,
     StorefrontHeader,
     StorefrontProductGrid,
-    buildCategoryOptions,
-    matchesCategory,
-    matchesSearch,
+    buildAudienceOptions,
+    buildSizeOptions,
+    matchesAudience,
+    matchesSize,
     sortProducts,
     type SortKey,
 } from './storefrontHelpers';
@@ -32,9 +34,9 @@ export default function StorefrontPage(): React.JSX.Element {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [data, setData] = useState<StorefrontResponse | null>(null);
-    const [search, setSearch] = useState('');
-    const [category, setCategory] = useState(ALL_CATEGORY);
-    const [sortKey, setSortKey] = useState<SortKey>(SORT_KEYS.nameAsc);
+    const [audience, setAudience] = useState(ALL_AUDIENCE);
+    const [size, setSize] = useState(ALL_SIZE);
+    const [sortKey, setSortKey] = useState<SortKey>(SORT_KEYS.priceAsc);
 
     const url = useMemo(() => {
         if (!slug) {
@@ -89,18 +91,21 @@ export default function StorefrontPage(): React.JSX.Element {
     }, [url]);
 
     const products = useMemo(() => data?.products ?? [], [data]);
-    const normalizedSearch = search.trim().toLowerCase();
     const sortOptions = SORT_OPTIONS;
-    const categoryOptions = useMemo(
-        () => buildCategoryOptions(products),
+    const audienceOptions = useMemo(
+        () => buildAudienceOptions(products),
+        [products],
+    );
+    const sizeOptions = useMemo(
+        () => buildSizeOptions(products),
         [products],
     );
     const filteredProducts = useMemo(() => {
         const filtered = products.filter(
-            (product) => matchesSearch(product, normalizedSearch) && matchesCategory(product, category),
+            (product) => matchesAudience(product, audience) && matchesSize(product, size),
         );
         return sortProducts(filtered, sortKey);
-    }, [category, normalizedSearch, products, sortKey]);
+    }, [audience, size, products, sortKey]);
 
     if (loading) {
         return (
@@ -131,13 +136,14 @@ export default function StorefrontPage(): React.JSX.Element {
             <StorefrontHeader store={data.store} />
             <h2 style={{ marginTop: '1rem' }}>{UI.productsTitle}</h2>
             <StorefrontFilters
-                search={search}
-                category={category}
+                audience={audience}
+                size={size}
                 sortKey={sortKey}
-                categoryOptions={categoryOptions}
+                audienceOptions={audienceOptions}
+                sizeOptions={sizeOptions}
                 sortOptions={sortOptions}
-                onSearchChange={setSearch}
-                onCategoryChange={setCategory}
+                onAudienceChange={setAudience}
+                onSizeChange={setSize}
                 onSortChange={setSortKey}
             />
             <StorefrontProductGrid products={filteredProducts} />

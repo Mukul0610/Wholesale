@@ -12,7 +12,6 @@ describe('BuyerCartSidebar', () => {
     const { getByText } = render(
       <BuyerCartSidebar
         cart={[]}
-        cartHasLockedPrice={false}
         cartTotal={0}
         onClose={onClose}
         onChangeQty={vi.fn()}
@@ -40,7 +39,6 @@ describe('BuyerCartSidebar', () => {
               name: 'Prod 1',
               description: 'desc',
               price: 100,
-              priceVisible: true,
               minOrder: 2,
               unit: 'piece',
               stock: 20,
@@ -51,7 +49,6 @@ describe('BuyerCartSidebar', () => {
             quantity: 4,
           },
         ]}
-        cartHasLockedPrice={false}
         cartTotal={400}
         onClose={vi.fn()}
         onChangeQty={onChangeQty}
@@ -70,40 +67,5 @@ describe('BuyerCartSidebar', () => {
     expect(onRemove).toHaveBeenCalledWith('p1');
     expect(onPlaceOrder).toHaveBeenCalled();
     expect(getByText(BUYER_DASHBOARD_UI.cart.totalLabel)).toBeTruthy();
-  });
-
-  it('disables checkout for locked-price cart', () => {
-    const { getByText } = render(
-      <BuyerCartSidebar
-        cart={[
-          {
-            product: {
-              id: 'p2',
-              name: 'Locked Prod',
-              description: 'desc',
-              price: 80,
-              priceVisible: false,
-              minOrder: 1,
-              unit: 'piece',
-              stock: 4,
-              image: null,
-              category: { id: 'c1', name: 'Cat', icon: 'x' },
-              seller: { id: 's1', name: 'Seller' },
-            },
-            quantity: 1,
-          },
-        ]}
-        cartHasLockedPrice
-        cartTotal={0}
-        onClose={vi.fn()}
-        onChangeQty={vi.fn()}
-        onRemove={vi.fn()}
-        onPlaceOrder={vi.fn()}
-      />,
-    );
-
-    expect(getByText(BUYER_DASHBOARD_UI.cart.lockedPrice)).toBeTruthy();
-    expect(getByText(BUYER_DASHBOARD_UI.cart.removeLockedItemsHint)).toBeTruthy();
-    expect(getByText(BUYER_DASHBOARD_UI.cart.placeOrder).hasAttribute('disabled')).toBe(true);
   });
 });

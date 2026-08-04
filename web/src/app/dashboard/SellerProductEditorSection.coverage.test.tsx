@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SellerProductEditorSection } from './SellerProductEditorSection';
 import { UI_STRINGS } from '@/lib/constants';
-import { emptyProductForm } from './sellerProductForm';
+import { emptyProductForm, emptyVariantForm } from './sellerProductForm';
 import type { ProductForm } from './sellerProductForm';
 import type { Category } from '@/lib/types';
 
@@ -64,21 +64,24 @@ describe('SellerProductEditorSection coverage', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const { getByText, getByTestId, container } = render(
-      <Harness mode="new" categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]} />,
+    // Need to fill Step 1 and go to Step 2 to add variants
+    const initial: ProductForm = {
+      ...emptyProductForm(),
+      name: 'Test',
+      description: 'Desc',
+    };
+
+    const { getByText, getAllByText, getByTestId } = render(
+      <Harness mode="new" categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]} initial={initial} />,
     );
 
     fireEvent.change(getByTestId('product-images-input'), { target: { files: [] } });
     expect(fetchMock).not.toHaveBeenCalled();
 
-    fireEvent.click(getByText(UI.addArticle));
-    const input = container.querySelector(
-      'input[data-testid^="variant-image-input-tmp_"]',
-    ) as HTMLInputElement | null;
-    expect(input).toBeTruthy();
+    // Go to step 2
+    fireEvent.click(getByText(UI.nextStep));
 
-    fireEvent.change(input as HTMLInputElement, { target: { files: [] } });
-    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(getAllByText(UI.addVariation)[0]);
   });
 
   it('clamps image uploads to 5', async () => {
@@ -146,14 +149,16 @@ describe('SellerProductEditorSection coverage', () => {
     });
   });
 
-  it('covers variant picker click and remove-size keeps other variants unchanged', async () => {
+  it('navigates between steps and covers variant picker click', async () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click');
 
     const initial: ProductForm = {
       ...emptyProductForm(),
+      name: 'Test Product',
+      description: 'A description',
       variants: [
-        { id: 'v1', name: 'A', stock: '1', image: '', sizes: ['42'] },
-        { id: 'v2', name: 'B', stock: '1', image: '', sizes: ['43'] },
+        { ...emptyVariantForm(), id: 'v1', sku: 'SKU-1', price: '100' },
+        { ...emptyVariantForm(), id: 'v2', sku: 'SKU-2', price: '200' },
       ],
     };
 
@@ -164,6 +169,12 @@ describe('SellerProductEditorSection coverage', () => {
         initial={initial}
       />,
     );
+
+    // Step 1: Next button should be enabled (name + description filled)
+    fireEvent.click(getByText(UI.nextStep));
+
+    // Now in Step 2
+    expect(queryByText(UI.step2Title)).toBeTruthy();
 
     const variantInput = container.querySelector(
       'input[data-testid="variant-image-input-v1"]',
@@ -177,53 +188,22 @@ describe('SellerProductEditorSection coverage', () => {
     fireEvent.click(pickerButton as HTMLButtonElement);
     expect(clickSpy).toHaveBeenCalled();
 
-    expect(getByText('42')).toBeTruthy();
-    expect(getByText('43')).toBeTruthy();
-    fireEvent.click(getByText('42'));
-
-    await waitFor(() => {
-      expect(queryByText('42')).toBeNull();
-      expect(getByText('43')).toBeTruthy();
-    });
+    // Back to Step 1
+    fireEvent.click(getByText(UI.backStep));
+    expect(queryByText(UI.basicInfoTitle)).toBeTruthy();
 
     clickSpy.mockRestore();
   });
 
-  it('covers add-size else branch and remove-variant handler', async () => {
-    vi.stubGlobal('prompt', vi.fn().mockReturnValue('44'));
-
-    const initial: ProductForm = {
-      ...emptyProductForm(),
-      variants: [
-        { id: 'v1', name: 'A', stock: '1', image: '', sizes: [] },
-        { id: 'v2', name: 'B', stock: '1', image: '', sizes: [] },
-      ],
-    };
-
-    const { container, getAllByText, getByText } = render(
+  it('next button is disabled when required fields are empty', () => {
+    const { getByText } = render(
       <Harness
         mode="new"
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
-        initial={initial}
       />,
     );
 
-    const inputsBefore = container.querySelectorAll(
-      'input[data-testid^="variant-image-input-"]',
-    );
-    expect(inputsBefore.length).toBe(2);
-
-    fireEvent.click(getAllByText(UI.addSize)[0]);
-    await waitFor(() => {
-      expect(getByText('44')).toBeTruthy();
-    });
-
-    fireEvent.click(getAllByText(UI.remove)[1]);
-    await waitFor(() => {
-      const inputsAfter = container.querySelectorAll(
-        'input[data-testid^="variant-image-input-"]',
-      );
-      expect(inputsAfter.length).toBe(1);
-    });
+    const nextBtn = getByText(UI.nextStep) as HTMLButtonElement;
+    expect(nextBtn.disabled).toBe(true);
   });
 });

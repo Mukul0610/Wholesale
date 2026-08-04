@@ -5,7 +5,6 @@ const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 
 type CartSidebarProps = {
     cart: CartItem[];
-    cartHasLockedPrice: boolean;
     cartTotal: number;
     onClose: () => void;
     onChangeQty: (productId: string, delta: number) => void;
@@ -36,12 +35,10 @@ export function BuyerCartSidebar(props: CartSidebarProps): React.JSX.Element {
                                 <div className="cart-item-info">
                                     <div className="cart-item-name">{item.product.name}</div>
                                     <div className="cart-item-price">
-                                        {item.product.priceVisible
-                                            ? formatUiString(BUYER_DASHBOARD_UI.products.pricePerUnitTemplate, {
-                                                price: item.product.price.toLocaleString(),
-                                                unit: item.product.unit,
-                                            })
-                                            : BUYER_DASHBOARD_UI.cart.lockedPrice}
+                                        {formatUiString(BUYER_DASHBOARD_UI.products.pricePerUnitTemplate, {
+                                            price: item.product.price.toLocaleString(),
+                                            unit: item.product.unit,
+                                        })}
                                     </div>
                                     <div className="cart-item-qty">
                                         <button onClick={() => props.onChangeQty(item.product.id, -1)}>
@@ -55,11 +52,9 @@ export function BuyerCartSidebar(props: CartSidebarProps): React.JSX.Element {
                                 </div>
                                 <div>
                                     <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>
-                                        {item.product.priceVisible
-                                            ? formatUiString(BUYER_DASHBOARD_UI.cart.priceTotalTemplate, {
-                                                total: (item.product.price * item.quantity).toLocaleString(),
-                                            })
-                                            : BUYER_DASHBOARD_UI.cart.unpricedTotal}
+                                        {formatUiString(BUYER_DASHBOARD_UI.cart.priceTotalTemplate, {
+                                            total: (item.product.price * item.quantity).toLocaleString(),
+                                        })}
                                     </div>
                                     <button className="btn btn-danger btn-sm" onClick={() => props.onRemove(item.product.id)}>
                                         {BUYER_DASHBOARD_UI.cart.removeIcon}
@@ -80,25 +75,17 @@ export function BuyerCartSidebar(props: CartSidebarProps): React.JSX.Element {
                                     WebkitTextFillColor: 'transparent',
                                 }}
                             >
-                                {props.cartHasLockedPrice
-                                    ? BUYER_DASHBOARD_UI.cart.unpricedTotal
-                                    : formatUiString(BUYER_DASHBOARD_UI.cart.priceTotalTemplate, {
-                                        total: props.cartTotal.toLocaleString(),
-                                    })}
+                                {formatUiString(BUYER_DASHBOARD_UI.cart.priceTotalTemplate, {
+                                    total: props.cartTotal.toLocaleString(),
+                                })}
                             </span>
                         </div>
                         <button
                             className="btn btn-primary w-full btn-lg"
                             onClick={props.onPlaceOrder}
-                            disabled={props.cartHasLockedPrice}
                         >
                             {BUYER_DASHBOARD_UI.cart.placeOrder}
                         </button>
-                        {props.cartHasLockedPrice && (
-                            <div className="text-secondary text-sm" style={{ marginTop: '0.5rem' }}>
-                                {BUYER_DASHBOARD_UI.cart.removeLockedItemsHint}
-                            </div>
-                        )}
                     </div>
                 )}
             </div>

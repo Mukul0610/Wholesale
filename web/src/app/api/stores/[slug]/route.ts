@@ -3,11 +3,9 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
-import { CUSTOMER_TYPES, INPUT_SCHEMAS, PRICE_MODES, ROLES } from '@/lib/constants';
+import { INPUT_SCHEMAS, ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.stores.slug');
-
-type AccessType = 'CASH' | 'BORROWER';
 
 type StoreSeller = {
     id: string;
@@ -28,18 +26,6 @@ function notFound(message: string): NextResponse {
     return NextResponse.json({ error: message }, { status: 404 });
 }
 
-function computePrivateStorePrice(params: {
-    accessType: AccessType;
-    basePrice: number;
-    profitBorrow: number | null;
-    profitCash: number | null;
-}): number {
-    const add =
-        params.accessType === CUSTOMER_TYPES.BORROWER
-            ? (params.profitBorrow ?? 0)
-            : (params.profitCash ?? 0);
-    return params.basePrice + add;
-}
 function parseStoreSlug(rawSlug: string): string | null {
     const parsed = INPUT_SCHEMAS.store.storeSlugParam.safeParse(rawSlug);
     return parsed.success ? parsed.data : null;
@@ -51,20 +37,18 @@ function getViewerPhone(user: { phone?: unknown } | null): string | null {
     return trimmed.length > 0 ? trimmed : null;
 }
 
-async function getViewerAccessType(params: {
+async function hasAccess(params: {
     sellerId: string;
     viewerPhone: string | null;
-}): Promise<AccessType | null> {
-    if (!params.viewerPhone) return null;
+}): Promise<boolean> {
+    if (!params.viewerPhone) return false;
 
     const access = await prisma.customer.findFirst({
         where: { sellerId: params.sellerId, phone: params.viewerPhone },
-        select: { type: true },
+        select: { id: true },
     });
 
-    if (access?.type === CUSTOMER_TYPES.BORROWER) return CUSTOMER_TYPES.BORROWER;
-    if (access?.type === CUSTOMER_TYPES.CASH) return CUSTOMER_TYPES.CASH;
-    return null;
+    return Boolean(access);
 }
 
 function buildStorePayload(seller: StoreSeller): {
@@ -87,46 +71,6 @@ function buildStorePayload(seller: StoreSeller): {
         bannerUrl: seller.storeBannerUrl,
         storePublic: seller.storePublic,
     };
-}
-
-function buildPublicProducts<T extends { price: number }>(
-    products: T[],
-): Array<T & { priceVisible: true; priceMode: string }> {
-    return products.map((p) => ({ ...p, priceVisible: true, priceMode: PRICE_MODES.BASE }));
-}
-
-function buildPrivateProducts<
-    T extends {
-        price: number;
-        profitBorrow: number | null;
-        profitCash: number | null;
-    },
->(params: {
-    products: T[];
-    accessType: AccessType | null;
-}): Array<T & { priceVisible: boolean; priceMode: string | null; price: number }> {
-    return params.products.map((p) => {
-        if (params.accessType) {
-            return {
-                ...p,
-                priceVisible: true,
-                price: computePrivateStorePrice({
-                    accessType: params.accessType,
-                    basePrice: p.price,
-                    profitBorrow: p.profitBorrow,
-                    profitCash: p.profitCash,
-                }),
-                priceMode: params.accessType,
-            };
-        }
-
-        return {
-            ...p,
-            priceVisible: false,
-            price: 0,
-            priceMode: null,
-        };
-    });
 }
 
 export async function GET(
@@ -180,13 +124,25 @@ async function handleGet(
         orderBy: { createdAt: 'desc' },
     });
 
+    // Public stores: everyone can see products and prices
     if (seller.storePublic) {
-        return NextResponse.json({ store: buildStorePayload(seller), products: buildPublicProducts(products) });
+        return NextResponse.json({ store: buildStorePayload(seller), products });
     }
 
+    // Private stores: only onboarded customers can see products
     const viewerPhone = isBuyer ? getViewerPhone(user) : null;
-    const accessType = isBuyer ? await getViewerAccessType({ sellerId: seller.id, viewerPhone }) : null;
-    const privateProducts = buildPrivateProducts({ products, accessType });
+    const canAccess = isBuyer ? await hasAccess({ sellerId: seller.id, viewerPhone }) : false;
 
-    return NextResponse.json({ store: buildStorePayload(seller), products: privateProducts });
+    if (canAccess) {
+        return NextResponse.json({ store: buildStorePayload(seller), products });
+    }
+
+    // No access: hide prices
+    const hiddenProducts = products.map((p) => ({
+        ...p,
+        price: 0,
+        priceVisible: false,
+    }));
+
+    return NextResponse.json({ store: buildStorePayload(seller), products: hiddenProducts });
 }

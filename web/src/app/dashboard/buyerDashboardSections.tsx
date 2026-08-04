@@ -3,50 +3,7 @@ import type { AppUser, Order, StoreDirectoryItem } from '@/lib/types';
 
 const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 
-type NavbarProps = {
-    activeTab: 'stores' | 'orders';
-    user: AppUser;
-    switchingRole: boolean;
-    onTabChange: (tab: 'stores' | 'orders') => void;
-    onSwitchRole: () => void;
-    onLogout: () => void;
-};
 
-export function BuyerNavbar(props: NavbarProps): React.JSX.Element {
-    const { activeTab, user, switchingRole } = props;
-
-    return (
-        <nav className="navbar">
-            <div className="navbar-brand">
-                <span>{BUYER_DASHBOARD_UI.nav.brandIcon}</span> {BUYER_DASHBOARD_UI.nav.brandName}
-            </div>
-            <div className="navbar-nav">
-                <button
-                    className={`nav-link ${activeTab === 'stores' ? 'active' : ''}`}
-                    onClick={() => props.onTabChange('stores')}
-                >
-                    {BUYER_DASHBOARD_UI.nav.storesTab}
-                </button>
-                <button
-                    className={`nav-link ${activeTab === 'orders' ? 'active' : ''}`}
-                    onClick={() => props.onTabChange('orders')}
-                >
-                    {BUYER_DASHBOARD_UI.nav.ordersTab}
-                </button>
-                <div className="nav-user">
-                    <span>{user.name}</span>
-                    <span className="role-badge role-buyer">{user.role}</span>
-                </div>
-                <button className="nav-link" onClick={props.onSwitchRole} disabled={switchingRole}>
-                    {switchingRole ? BUYER_DASHBOARD_UI.nav.switchingRole : BUYER_DASHBOARD_UI.nav.switchToSeller}
-                </button>
-                <button className="nav-link" onClick={props.onLogout}>
-                    {BUYER_DASHBOARD_UI.nav.logout}
-                </button>
-            </div>
-        </nav>
-    );
-}
 
 type StoresSectionProps = {
     stores: StoreDirectoryItem[];

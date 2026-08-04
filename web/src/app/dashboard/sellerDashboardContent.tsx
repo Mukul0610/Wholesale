@@ -1,5 +1,5 @@
 import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
-import type { Category, Customer, Order, Product, StoreAccessLink } from '@/lib/types';
+import type { AppUser, Category, Customer, Order, Product, StoreAccessLink } from '@/lib/types';
 import { SellerCustomerOnboardingSection } from './SellerCustomerOnboardingSection';
 import { SellerSettingsSection, type StoreProfileForm } from './SellerSettingsSection';
 import { SellerDashboardShell, SellerOverviewSection } from './sellerDashboardShell';
@@ -10,6 +10,7 @@ type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'report
 type ProductView = 'list' | 'edit';
 
 type ContentProps = {
+    user: AppUser;
     section: SellerSection;
     productView: ProductView;
     products: Product[];
@@ -17,7 +18,6 @@ type ContentProps = {
     customers: Customer[];
     categories: Category[];
     message: { type: 'error' | 'success' | ''; text: string };
-    switchingRole: boolean;
     savingCustomer: boolean;
     editingCustomerId: string | null;
     savingSettings: boolean;
@@ -47,8 +47,6 @@ type ContentProps = {
     onCreateAccessLink: () => void;
     onRevokeAccessLink: (token: string) => void;
     onNavigate: (route: string) => void;
-    onSwitchRole: () => void;
-    onLogout: () => void;
     onDeleteProduct: (id: string) => void;
     onSaveCustomer: () => void;
     onSaveSettings: () => void;
@@ -216,12 +214,10 @@ function renderSection(props: ContentProps): React.JSX.Element {
 export function SellerDashboardContent(props: ContentProps): React.JSX.Element {
     return (
         <SellerDashboardShell
+            user={props.user}
             section={props.section}
-            switchingRole={props.switchingRole}
             title={getViewTitle(props.section, props.productView)}
             onNavigate={props.onNavigate}
-            onSwitchRole={props.onSwitchRole}
-            onLogout={props.onLogout}
         >
             {props.message.text && (
                 <div className={`alert ${props.message.type === 'error' ? 'alert-error' : 'alert-success'}`}>

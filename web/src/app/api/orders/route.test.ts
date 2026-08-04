@@ -76,18 +76,18 @@ describe('api/orders', () => {
     res = await POST({ json: vi.fn().mockResolvedValue({ items: [{ productId: 'p1', quantity: 1 }] }) } as never);
     expect(res.status).toBe(404);
 
-    productFindUnique.mockResolvedValueOnce({ id: 'p1', name: 'P', minOrder: 2, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: true }, profitCash: null, profitBorrow: null });
+    productFindUnique.mockResolvedValueOnce({ id: 'p1', name: 'P', minOrder: 2, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: true } });
     res = await POST({ json: vi.fn().mockResolvedValue({ items: [{ productId: 'p1', quantity: 1 }] }) } as never);
     expect(res.status).toBe(400);
 
-    productFindUnique.mockResolvedValueOnce({ id: 'p1', name: 'P', minOrder: 1, stock: 0, price: 5, sellerId: 's1', seller: { storePublic: true }, profitCash: null, profitBorrow: null });
+    productFindUnique.mockResolvedValueOnce({ id: 'p1', name: 'P', minOrder: 1, stock: 0, price: 5, sellerId: 's1', seller: { storePublic: true } });
     res = await POST({ json: vi.fn().mockResolvedValue({ items: [{ productId: 'p1', quantity: 1 }] }) } as never);
     expect(res.status).toBe(400);
   });
 
   it('POST blocks private seller without access', async () => {
     getAuthUser.mockResolvedValue({ userId: 'u1', role: 'BUYER', phone: '123' });
-    productFindUnique.mockResolvedValue({ id: 'p1', name: 'P', minOrder: 1, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: false }, profitCash: 1, profitBorrow: 2 });
+    productFindUnique.mockResolvedValue({ id: 'p1', name: 'P', minOrder: 1, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: false } });
     customerFindFirst.mockResolvedValue(null);
     const { POST } = await import('./route');
 
@@ -97,7 +97,7 @@ describe('api/orders', () => {
 
   it('POST creates order and decrements stock', async () => {
     getAuthUser.mockResolvedValue({ userId: 'u1', role: 'BUYER', phone: '123' });
-    productFindUnique.mockResolvedValue({ id: 'p1', name: 'P', minOrder: 1, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: true }, profitCash: 1, profitBorrow: 2 });
+    productFindUnique.mockResolvedValue({ id: 'p1', name: 'P', minOrder: 1, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: true } });
     orderCreate.mockResolvedValue({ id: 'o1' });
     productUpdate.mockResolvedValue({});
     const { POST } = await import('./route');
@@ -106,32 +106,6 @@ describe('api/orders', () => {
     expect(res.status).toBe(201);
     expect(orderCreate).toHaveBeenCalled();
     expect(productUpdate).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { stock: { decrement: 2 } } });
-  });
-
-  it('POST applies private seller borrower pricing when access exists', async () => {
-    getAuthUser.mockResolvedValue({ userId: 'u1', role: 'BUYER', phone: '123' });
-    productFindUnique.mockResolvedValue({ id: 'p1', name: 'P', minOrder: 1, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: false }, profitCash: 1, profitBorrow: 2 });
-    customerFindFirst.mockResolvedValue({ type: 'BORROWER' });
-    orderCreate.mockResolvedValue({ id: 'o2' });
-    productUpdate.mockResolvedValue({});
-    const { POST } = await import('./route');
-
-    const res = await POST({ json: vi.fn().mockResolvedValue({ items: [{ productId: 'p1', quantity: 2 }] }) } as never);
-    expect(res.status).toBe(201);
-    expect(orderCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ total: 14 }) }));
-  });
-
-  it('POST applies private seller cash pricing when access exists', async () => {
-    getAuthUser.mockResolvedValue({ userId: 'u1', role: 'BUYER', phone: '123' });
-    productFindUnique.mockResolvedValue({ id: 'p1', name: 'P', minOrder: 1, stock: 10, price: 5, sellerId: 's1', seller: { storePublic: false }, profitCash: 1, profitBorrow: 2 });
-    customerFindFirst.mockResolvedValue({ type: 'CASH' });
-    orderCreate.mockResolvedValue({ id: 'o3' });
-    productUpdate.mockResolvedValue({});
-    const { POST } = await import('./route');
-
-    const res = await POST({ json: vi.fn().mockResolvedValue({ items: [{ productId: 'p1', quantity: 2 }] }) } as never);
-    expect(res.status).toBe(201);
-    expect(orderCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ total: 12 }) }));
   });
 
   it('returns 500 on GET/POST unexpected errors', async () => {

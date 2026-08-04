@@ -1,28 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { API_ENDPOINTS, ROUTES, UI_STRINGS } from '@/lib/constants';
 import type { AppUser, Order, StoreDirectoryItem } from '@/lib/types';
 import {
-    BuyerNavbar,
     BuyerOrdersSection,
     BuyerStoresSection,
-    getRedirectPathAfterLogout,
 } from './buyerDashboardSections';
 
 const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 
 export function BuyerDashboard(props: { initialUser: AppUser }): React.JSX.Element {
     const router = useRouter();
-
-    const [user, setUser] = useState<AppUser>(props.initialUser);
+    const searchParams = useSearchParams();
+    
+    // We do not need switchingRole or user state anymore here since they are handled globally
     const [stores, setStores] = useState<StoreDirectoryItem[]>([]);
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'stores' | 'orders'>('stores');
-    const [switchingRole, setSwitchingRole] = useState(false);
-    const [message, setMessage] = useState({ type: '', text: '' });
+    
+    const activeTab = searchParams.get('tab') === 'orders' ? 'orders' : 'stores';
 
     const fetchStores = useCallback(async (): Promise<void> => {
         const res = await fetch(API_ENDPOINTS.stores);
@@ -45,27 +43,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }): React.JSX.Eleme
         void init();
     }, [fetchOrders, fetchStores]);
 
-    const handleLogout = async (): Promise<void> => {
-        await fetch(API_ENDPOINTS.auth.logout, { method: 'POST' });
-        router.push(getRedirectPathAfterLogout());
-    };
-
-    const handleSwitchRole = async (): Promise<void> => {
-        try {
-            setSwitchingRole(true);
-            const res = await fetch(API_ENDPOINTS.auth.switchRole, { method: 'POST' });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || BUYER_DASHBOARD_UI.messages.fallbackSwitchRoleError);
-            setUser(data.user);
-            window.location.href = ROUTES.dashboard;
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : BUYER_DASHBOARD_UI.messages.fallbackSwitchRoleError;
-            setMessage({ type: 'error', text: msg });
-            setTimeout(() => setMessage({ type: '', text: '' }), 3000);
-        } finally {
-            setSwitchingRole(false);
-        }
-    };
+    // Handlers removed as they are now in GlobalNavbar
 
     const openStore = (slug: string): void => {
         router.push(`/store/${encodeURIComponent(slug)}`);
@@ -81,21 +59,7 @@ export function BuyerDashboard(props: { initialUser: AppUser }): React.JSX.Eleme
 
     return (
         <div>
-            <BuyerNavbar
-                activeTab={activeTab}
-                user={user}
-                switchingRole={switchingRole}
-                onTabChange={setActiveTab}
-                onSwitchRole={() => void handleSwitchRole()}
-                onLogout={() => void handleLogout()}
-            />
-
             <div className="container fade-in">
-                {message.text && (
-                    <div className={`alert ${message.type === 'error' ? 'alert-error' : 'alert-success'}`}>
-                        {message.text}
-                    </div>
-                )}
 
                 {activeTab === 'stores' && (
                     <BuyerStoresSection

@@ -1,16 +1,15 @@
 import { ROUTES, UI_STRINGS } from '@/lib/constants';
+import type { AppUser } from '@/lib/types';
 
 const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
 
 type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
 
 type SellerDashboardShellProps = {
+    user: AppUser;
     section: SellerSection;
-    switchingRole: boolean;
     title: string;
     onNavigate: (route: string) => void;
-    onSwitchRole: () => void;
-    onLogout: () => void;
     children: React.ReactNode;
 };
 
@@ -22,9 +21,9 @@ type SellerOverviewSectionProps = {
 };
 
 function SidebarNav(props: {
+    user: AppUser;
     section: SellerSection;
     onNavigate: (route: string) => void;
-    onLogout: () => void;
 }): React.JSX.Element {
     const items: Array<{ key: SellerSection; label: string; route: string }> = [
         { key: 'dashboard', label: SELLER_DASHBOARD_UI.nav.dashboard, route: ROUTES.dashboard },
@@ -35,12 +34,14 @@ function SidebarNav(props: {
         { key: 'settings', label: SELLER_DASHBOARD_UI.nav.settings, route: ROUTES.dashboardSettings },
     ];
 
+    const storeName = props.user.storeDisplayName || props.user.name;
+
     return (
         <aside className="admin-sidebar">
             <div className="admin-brand">
-                <span className="admin-brand-dot">{SELLER_DASHBOARD_UI.nav.brandTitle.slice(0, 1)}</span>
+                <span className="admin-brand-dot">{storeName.slice(0, 1)}</span>
                 <div>
-                    <h2 className="admin-brand-title">{SELLER_DASHBOARD_UI.nav.brandTitle}</h2>
+                    <h2 className="admin-brand-title">{storeName}</h2>
                     <p className="admin-brand-sub">{SELLER_DASHBOARD_UI.nav.brandSubtitle}</p>
                 </div>
             </div>
@@ -56,29 +57,18 @@ function SidebarNav(props: {
                     </button>
                 ))}
             </nav>
-
-            <div className="admin-sidebar-footer">
-                <button className="btn btn-danger" onClick={props.onLogout}>
-                    {SELLER_DASHBOARD_UI.nav.logout}
-                </button>
-            </div>
         </aside>
     );
 }
 
 function TopBar(props: {
     section: SellerSection;
-    switchingRole: boolean;
-    onSwitchRole: () => void;
     onNavigate: (route: string) => void;
 }): React.JSX.Element {
     return (
         <div className="admin-topbar">
             <input className="form-input seller-search" placeholder={UI_STRINGS.dashboardBuyer.products.searchPlaceholder} />
             <div className="admin-topbar-actions">
-                <button className="btn btn-secondary" onClick={props.onSwitchRole} disabled={props.switchingRole}>
-                    {props.switchingRole ? SELLER_DASHBOARD_UI.nav.switching : SELLER_DASHBOARD_UI.nav.switchToBuyer}
-                </button>
                 {props.section !== 'products' ? (
                     <button className="btn btn-primary" onClick={() => props.onNavigate(ROUTES.dashboardProductsNew)}>
                         {SELLER_DASHBOARD_UI.products.addProduct}
@@ -156,15 +146,13 @@ export function SellerDashboardShell(props: SellerDashboardShellProps): React.JS
     return (
         <div className="admin-layout">
             <SidebarNav
+                user={props.user}
                 section={props.section}
                 onNavigate={props.onNavigate}
-                onLogout={props.onLogout}
             />
             <main className="admin-main">
                 <TopBar
                     section={props.section}
-                    switchingRole={props.switchingRole}
-                    onSwitchRole={props.onSwitchRole}
                     onNavigate={props.onNavigate}
                 />
                 <div className="admin-content">

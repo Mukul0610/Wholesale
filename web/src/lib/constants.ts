@@ -26,12 +26,6 @@ export const ORDER_STATUSES = {
 	CANCELLED: 'CANCELLED',
 } as const;
 
-export const PRICE_MODES = {
-	BASE: 'BASE',
-	CASH: CUSTOMER_TYPES.CASH,
-	BORROWER: CUSTOMER_TYPES.BORROWER,
-} as const;
-
 export const API_ENDPOINTS = {
 	auth: {
 		me: '/api/auth/me',
@@ -94,13 +88,14 @@ export const INPUT_SCHEMAS = {
 	auth: {
 		loginBody: z.object({
 			phone: z.string().trim().min(1),
-			otp: z.string().trim().min(1),
+			password: z.string().min(6),
 		}),
 		registerBody: z.object({
 			name: z.string().trim().min(1),
 			role: z.enum([ROLES.BUYER, ROLES.SELLER]),
 			phone: z.string().trim().min(1),
-			otp: z.string().trim().min(1),
+			password: z.string().min(6),
+			firebaseToken: z.string().trim().min(1),
 			address: z.string().trim().optional(),
 		}),
 		otpStartBody: z.object({

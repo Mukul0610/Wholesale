@@ -4,6 +4,14 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API_ENDPOINTS, ROLES, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
 import type { UserRole } from '@/lib/types';
+import { auth } from '@/lib/firebase/client';
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+
+declare global {
+    interface Window {
+        recaptchaVerifier: any;
+    }
+}
 
 const REGISTER_UI = UI_STRINGS.auth.register;
 const AUTH_COMMON_UI = UI_STRINGS.auth.common;
@@ -12,6 +20,7 @@ type RegisterForm = {
     name: string;
     role: UserRole;
     phone: string;
+    password?: string;
     address: string;
     otp: string;
 };
@@ -24,9 +33,13 @@ function getOtpPlaceholder(otpSent: boolean): string {
     return AUTH_COMMON_UI.otpPlaceholderWaiting;
 }
 
-function getOtpButtonLabel(sendingOtp: boolean, otpSent: boolean): string {
+function getOtpButtonLabel(sendingOtp: boolean, otpSent: boolean, countdown: number): React.ReactNode {
     if (sendingOtp) {
-        return AUTH_COMMON_UI.sendingOtp;
+        return <><span className="spinner-small" style={{marginRight: '8px'}} /> {AUTH_COMMON_UI.sendingOtp}</>;
+    }
+    
+    if (countdown > 0) {
+        return formatUiString(AUTH_COMMON_UI.resendInTemplate, { seconds: String(countdown) });
     }
 
     if (otpSent) {
@@ -38,45 +51,79 @@ function getOtpButtonLabel(sendingOtp: boolean, otpSent: boolean): string {
 
 export default function RegisterPage(): React.JSX.Element {
     const router = useRouter();
-    const [form, setForm] = useState<RegisterForm>({ name: '', role: ROLES.BUYER, phone: '', address: '', otp: '' });
+    const [form, setForm] = useState<RegisterForm>({ name: '', role: ROLES.BUYER, phone: '', password: '', address: '', otp: '' });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [sendingOtp, setSendingOtp] = useState(false);
     const [otpSent, setOtpSent] = useState(false);
-    const [devOtp, setDevOtp] = useState<string | null>(null);
+    const [countdown, setCountdown] = useState(0);
+    const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+
+    const resetRecaptcha = (): void => {
+        if (window.recaptchaVerifier) {
+            window.recaptchaVerifier.clear();
+            window.recaptchaVerifier = null;
+        }
+    };
 
     const sendOtp = async (): Promise<void> => {
+        if (countdown > 0) return;
+        
         setError('');
-        setDevOtp(null);
         setSendingOtp(true);
         try {
-            const res = await fetch(API_ENDPOINTS.auth.startOtp, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: form.phone }),
+            // Always create a fresh verifier to avoid stale/broken state
+            resetRecaptcha();
+            window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+                size: 'invisible'
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || AUTH_COMMON_UI.fallbackSendOtpError);
+
+            const formattedPhone = form.phone.startsWith('+') ? form.phone : `+91${form.phone}`; // Add country code if missing
+            const confirmation = await signInWithPhoneNumber(auth, formattedPhone, window.recaptchaVerifier);
+            setConfirmationResult(confirmation);
             setOtpSent(true);
-            if (data.otp) setDevOtp(String(data.otp));
-        } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : AUTH_COMMON_UI.fallbackSendOtpError;
+            
+            // Start 60 second countdown
+            setCountdown(60);
+            const timer = setInterval(() => {
+                setCountdown((prev) => {
+                    if (prev <= 1) {
+                        clearInterval(timer);
+                        return 0;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
+        } catch (err: any) {
+            // Reset the verifier so the next attempt starts fresh
+            resetRecaptcha();
+            const message = err.message || AUTH_COMMON_UI.fallbackSendOtpError;
             setError(message);
         } finally {
             setSendingOtp(false);
         }
     };
+    
+    const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+        const val = e.target.value.replace(/[^\d+]/g, '');
+        setForm({ ...form, phone: val });
+    };
 
     const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
+        if (!confirmationResult) return;
+
         setError('');
         setLoading(true);
 
         try {
+            const credential = await confirmationResult.confirm(form.otp);
+            const firebaseToken = await credential.user.getIdToken();
+
             const res = await fetch(API_ENDPOINTS.auth.register, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(form),
+                body: JSON.stringify({ ...form, firebaseToken }),
             });
 
             const data = await res.json();
@@ -102,9 +149,7 @@ export default function RegisterPage(): React.JSX.Element {
 
                 {error && <div className="alert alert-error">{error}</div>}
 
-                {devOtp && (
-                    <div className="alert alert-success">{formatUiString(AUTH_COMMON_UI.devOtpTemplate, { otp: devOtp })}</div>
-                )}
+                <div id="recaptcha-container"></div>
 
                 <form onSubmit={handleSubmit}>
                     <div className="role-selector">
@@ -139,7 +184,19 @@ export default function RegisterPage(): React.JSX.Element {
                             className="form-input"
                             placeholder={AUTH_COMMON_UI.phonePlaceholder}
                             value={form.phone}
-                            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                            onChange={handlePhoneChange}
+                            required
+                        />
+                    </div>
+
+                    <div className="form-group">
+                        <label className="form-label">{AUTH_COMMON_UI.passwordLabel}</label>
+                        <input
+                            type="password"
+                            className="form-input"
+                            placeholder={AUTH_COMMON_UI.passwordPlaceholder}
+                            value={form.password || ''}
+                            onChange={(e) => setForm({ ...form, password: e.target.value })}
                             required
                         />
                     </div>
@@ -161,12 +218,12 @@ export default function RegisterPage(): React.JSX.Element {
                             type="button"
                             className="btn btn-secondary w-full"
                             onClick={sendOtp}
-                            disabled={sendingOtp || loading}
+                            disabled={sendingOtp || loading || countdown > 0}
                         >
-                            {getOtpButtonLabel(sendingOtp, otpSent)}
+                            {getOtpButtonLabel(sendingOtp, otpSent, countdown)}
                         </button>
                         <button type="submit" className="btn btn-primary w-full" disabled={loading || !otpSent}>
-                            {loading ? REGISTER_UI.submitting : REGISTER_UI.submit}
+                            {loading ? <><span className="spinner-small" style={{marginRight: '8px', borderTopColor: '#fff'}} /> {REGISTER_UI.submitting}</> : REGISTER_UI.submit}
                         </button>
                     </div>
 

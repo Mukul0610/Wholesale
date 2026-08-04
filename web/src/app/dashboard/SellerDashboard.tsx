@@ -45,8 +45,6 @@ export function SellerDashboard(props: {
   const [orders, setOrders] = useState<Order[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const [switchingRole, setSwitchingRole] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
@@ -137,22 +135,23 @@ export function SellerDashboard(props: {
     router.push(route);
   }, [router]);
 
-  const handleSwitchRole = useCallback(async (): Promise<void> => {
-    try {
-      setSwitchingRole(true);
-      const res = await fetch(API_ENDPOINTS.auth.switchRole, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || SELLER_DASHBOARD_UI.messages.fallbackSwitchRoleError);
-      window.location.href = ROUTES.dashboard;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : SELLER_DASHBOARD_UI.messages.fallbackSwitchRoleError;
-      showError(msg);
-    } finally {
-      setSwitchingRole(false);
-    }
-  }, [showError]);
-
   const handleProductSave = useCallback(async (): Promise<void> => {
+    if (!productForm.name.trim()) {
+      showError('Product name is required');
+      return;
+    }
+    if (productForm.variants.length === 0) {
+      showError('Please add at least one variation');
+      return;
+    }
+    const invalidVariant = productForm.variants.find(
+      (v) => !v.price.trim() || isNaN(Number(v.price)),
+    );
+    if (invalidVariant) {
+      showError('Each variation must have a valid price');
+      return;
+    }
+
     try {
       setSavingProduct(true);
       const url = editingProduct
@@ -250,6 +249,7 @@ export function SellerDashboard(props: {
   return (
     <div className="container fade-in">
       <SellerDashboardContent
+        user={props.user}
         section={section}
         productView={productView}
         products={products}
@@ -257,7 +257,6 @@ export function SellerDashboard(props: {
         customers={customers}
         categories={props.categories}
         message={message}
-        switchingRole={switchingRole}
         savingCustomer={customerOnboarding.savingCustomer}
         editingCustomerId={customerOnboarding.editingCustomerId}
         savingSettings={savingSettings}
@@ -289,8 +288,6 @@ export function SellerDashboard(props: {
         onCreateAccessLink={() => void storeProfile.createAccessLink()}
         onRevokeAccessLink={(token) => void storeProfile.revokeAccessLink(token)}
         onNavigate={navigate}
-        onSwitchRole={() => void handleSwitchRole()}
-        onLogout={() => void props.onLogout().then(() => router.push(ROUTES.login))}
         onDeleteProduct={(id) => void handleDeleteProduct(id)}
         onSaveCustomer={() => void customerOnboarding.handleSaveCustomer()}
         onSaveSettings={() => void handleSaveSettings()}

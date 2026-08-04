@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
-import { CUSTOMER_TYPES, PRICE_MODES, ROLES } from '@/lib/constants';
+import { ROLES } from '@/lib/constants';
 import { asStringArray, parseOptionalFloat, parseOptionalInt } from './shared';
 
 const logger = createAppLogger('api.products');
@@ -25,57 +25,18 @@ function buildProductsWhere(query: {
     return where;
 }
 
-async function getAccessBySeller(params: {
-    userRole: string | undefined;
-    viewerPhone: string | null;
-    sellerIds: string[];
-}): Promise<Map<string, 'CASH' | 'BORROWER'>> {
-    const accessBySeller = new Map<string, 'CASH' | 'BORROWER'>();
-    if (params.userRole !== ROLES.BUYER || !params.viewerPhone || !params.sellerIds.length) {
-        return accessBySeller;
-    }
-
-    const matches = await prisma.customer.findMany({
-        where: { phone: params.viewerPhone, sellerId: { in: params.sellerIds } },
-        select: { sellerId: true, type: true },
-    });
-    for (const m of matches) {
-        accessBySeller.set(
-            m.sellerId,
-            m.type === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH,
-        );
-    }
-    return accessBySeller;
-}
-
-function getEffectivePrice(params: {
-    isPublic: boolean;
-    accessType: 'CASH' | 'BORROWER' | null;
-    basePrice: number;
-    profitBorrow: number | null;
-    profitCash: number | null;
-}): { canSee: boolean; price: number } {
-    const canSee = params.isPublic || Boolean(params.accessType);
-    if (!canSee) {
-        return { canSee: false, price: 0 };
-    }
-
-    if (params.isPublic) {
-        return { canSee: true, price: params.basePrice };
-    }
-
-    const add =
-        params.accessType === CUSTOMER_TYPES.BORROWER
-            ? (params.profitBorrow ?? 0)
-            : (params.profitCash ?? 0);
-    return { canSee: true, price: params.basePrice + add };
-}
-
 type ProductVariantInput = {
     name: string;
     stock: number;
     image: string | null;
     sizes: string[];
+    sku: string | null;
+    price: number | null;
+    minOrder: number;
+    unit: string;
+    targetAudience: string | null;
+    sizeStart: string | null;
+    sizeEnd: string | null;
 };
 
 function buildVariantList(variants: unknown): ProductVariantInput[] {
@@ -93,6 +54,13 @@ function buildVariantList(variants: unknown): ProductVariantInput[] {
                     ? String((v as { image?: unknown }).image).trim()
                     : null,
             sizes: asStringArray((v as { sizes?: unknown }).sizes),
+            sku: typeof (v as { sku?: unknown }).sku === 'string' ? String((v as { sku?: unknown }).sku).trim() || null : null,
+            price: parseOptionalFloat((v as { price?: unknown }).price) ?? null,
+            minOrder: parseOptionalInt((v as { minOrder?: unknown }).minOrder) ?? 1,
+            unit: typeof (v as { unit?: unknown }).unit === 'string' ? String((v as { unit?: unknown }).unit).trim() || 'loose' : 'loose',
+            targetAudience: typeof (v as { targetAudience?: unknown }).targetAudience === 'string' ? String((v as { targetAudience?: unknown }).targetAudience).trim() || null : null,
+            sizeStart: typeof (v as { sizeStart?: unknown }).sizeStart === 'string' ? String((v as { sizeStart?: unknown }).sizeStart).trim() || null : null,
+            sizeEnd: typeof (v as { sizeEnd?: unknown }).sizeEnd === 'string' ? String((v as { sizeEnd?: unknown }).sizeEnd).trim() || null : null,
         }))
         .filter((v) => v.name.length > 0);
 }
@@ -102,8 +70,6 @@ type ProductCreateInput = {
     sku: string | null;
     description: string;
     price: number;
-    profitCash: number | null;
-    profitBorrow: number | null;
     minOrder: number;
     unit: string;
     stock: number;
@@ -114,6 +80,9 @@ type ProductCreateInput = {
     soleType: string | null;
     weight: string | null;
     origin: string | null;
+    targetAudience: string | null;
+    sizeStart: string | null;
+    sizeEnd: string | null;
     variants: Array<{ name: string; stock: number; image: string | null; sizes: string[] }>;
 };
 
@@ -181,8 +150,6 @@ async function parseCreateInput(body: Record<string, unknown>): Promise<ProductC
         sku: toOptionalString(body.sku),
         description: typeof body.description === 'string' ? body.description : '',
         price: parsedPrice,
-        profitCash: parseOptionalFloat(body.profitCash) ?? null,
-        profitBorrow: parseOptionalFloat(body.profitBorrow) ?? null,
         minOrder: parseOptionalInt(body.minOrder) ?? 1,
         unit: toOptionalString(body.unit) ?? 'piece',
         stock: parseOptionalInt(body.stock) ?? 0,
@@ -193,6 +160,9 @@ async function parseCreateInput(body: Record<string, unknown>): Promise<ProductC
         soleType: toOptionalString(body.soleType),
         weight: toOptionalString(body.weight),
         origin: toOptionalString(body.origin),
+        targetAudience: toOptionalString(body.targetAudience),
+        sizeStart: toOptionalString(body.sizeStart),
+        sizeEnd: toOptionalString(body.sizeEnd),
         variants: buildVariantList(body.variants),
     };
 }
@@ -222,39 +192,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
             return NextResponse.json({ products });
         }
 
-        // Buyers (or unauthenticated users) only see prices when allowed.
-        const viewerPhone =
-            typeof user?.phone === 'string' && user.phone.trim().length > 0
-                ? user.phone.trim()
-                : null;
-        const sellerIds = Array.from(new Set(products.map((p) => p.sellerId)));
-
-        const accessBySeller = await getAccessBySeller({
-            userRole: user?.role,
-            viewerPhone,
-            sellerIds,
-        });
-
-        const sanitized = products.map((p) => {
-            const isPublic = Boolean(p.seller?.storePublic);
-            const accessType = accessBySeller.get(p.sellerId) || null;
-            const priceData = getEffectivePrice({
-                isPublic,
-                accessType,
-                basePrice: p.price,
-                profitBorrow: p.profitBorrow,
-                profitCash: p.profitCash,
-            });
-
-            return {
-                ...p,
-                price: priceData.price,
-                priceVisible: priceData.canSee,
-                priceMode: isPublic ? PRICE_MODES.BASE : (accessType || null),
-            };
-        });
-
-        return NextResponse.json({ products: sanitized });
+        return NextResponse.json({ products });
     } catch (error) {
         logger.error('Products GET error', undefined, error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
@@ -280,8 +218,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 sku: parsed.sku,
                 description: parsed.description,
                 price: parsed.price,
-                profitCash: parsed.profitCash,
-                profitBorrow: parsed.profitBorrow,
                 minOrder: parsed.minOrder,
                 unit: parsed.unit,
                 stock: parsed.stock,
@@ -291,6 +227,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 soleType: parsed.soleType,
                 weight: parsed.weight,
                 origin: parsed.origin,
+                targetAudience: parsed.targetAudience,
+                sizeStart: parsed.sizeStart,
+                sizeEnd: parsed.sizeEnd,
                 sellerId: user.userId,
                 categoryId: parsed.categoryId,
                 variants: parsed.variants.length
@@ -300,6 +239,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                             stock: v.stock,
                             image: v.image || null,
                             sizes: v.sizes,
+                            sku: v.sku,
+                            price: v.price,
+                            minOrder: v.minOrder,
+                            unit: v.unit,
+                            targetAudience: v.targetAudience,
+                            sizeStart: v.sizeStart,
+                            sizeEnd: v.sizeEnd,
                         })),
                     }
                     : undefined,

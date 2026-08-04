@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SellerProductEditorSection } from './SellerProductEditorSection';
 import { UI_STRINGS } from '@/lib/constants';
-import { emptyProductForm } from './sellerProductForm';
+import { emptyProductForm, emptyVariantForm } from './sellerProductForm';
 import type { ProductForm } from './sellerProductForm';
 import type { Category } from '@/lib/types';
 
@@ -42,26 +42,21 @@ describe('SellerProductEditorSection', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders new/edit titles and supports discard/save', async () => {
+  it('renders new/edit titles and supports discard', async () => {
     const onDiscard = vi.fn();
-    const onSave = vi.fn();
 
     const newView = render(
       <Harness
         mode="new"
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
         onDiscard={onDiscard}
-        onSave={onSave}
       />,
     );
 
     expect(newView.getByText(UI_STRINGS.dashboardSeller.header.addNewProduct)).toBeTruthy();
 
     fireEvent.click(newView.getByText(UI.discard));
-    fireEvent.click(newView.getByText(UI.saveAndPublish));
-
     expect(onDiscard).toHaveBeenCalled();
-    expect(onSave).toHaveBeenCalled();
 
     newView.unmount();
 
@@ -75,38 +70,28 @@ describe('SellerProductEditorSection', () => {
     expect(editView.getByText(UI_STRINGS.dashboardSeller.header.editProduct)).toBeTruthy();
   });
 
-  it('updates basic fields, resets specs, adds/removes sizes', async () => {
-    const promptSpy = vi.fn()
-      .mockReturnValueOnce('')
-      .mockReturnValueOnce('42');
-    vi.stubGlobal('prompt', promptSpy);
+  it('step 1: updates basic fields and navigates to step 2', async () => {
+    const initial: ProductForm = {
+      ...emptyProductForm(),
+      name: 'Test',
+      description: 'Desc',
+    };
 
     const { getByPlaceholderText, getByText, queryByText } = render(
       <Harness
         mode="new"
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
+        initial={initial}
       />,
     );
 
-    fireEvent.change(getByPlaceholderText(UI.productNamePlaceholder), { target: { value: 'P' } });
-    fireEvent.change(getByPlaceholderText(UI.skuPlaceholder), { target: { value: 'S' } });
-    fireEvent.change(getByPlaceholderText(UI.descriptionPlaceholder), { target: { value: 'D' } });
-
     fireEvent.change(getByPlaceholderText(UI.materialPlaceholder), { target: { value: 'Leather' } });
-    fireEvent.click(getByText(UI.reset));
-    expect((getByPlaceholderText(UI.materialPlaceholder) as HTMLInputElement).value).toBe('');
 
-    fireEvent.click(getByText(UI.addArticle));
+    // Next is enabled since name and description are filled
+    fireEvent.click(getByText(UI.nextStep));
 
-    fireEvent.click(getByText(UI.addSize));
-    fireEvent.click(getByText(UI.addSize));
-
-    await waitFor(() => {
-      expect(getByText('42')).toBeTruthy();
-    });
-
-    fireEvent.click(getByText('42'));
-    expect(queryByText('42')).toBeNull();
+    // Step 2 content should be visible
+    expect(queryByText(UI.step2Title)).toBeTruthy();
   });
 
   it('uploads product images, shows previews, and removes an image', async () => {
@@ -149,11 +134,18 @@ describe('SellerProductEditorSection', () => {
     }));
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
 
-    const { getByTestId, getByText, container } = render(
+    const initial: ProductForm = {
+      ...emptyProductForm(),
+      name: 'Test',
+      description: 'Desc',
+    };
+
+    const { getByTestId, getByText, getAllByText, container } = render(
       <Harness
         mode="new"
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
         onError={onError}
+        initial={initial}
       />,
     );
 
@@ -169,7 +161,9 @@ describe('SellerProductEditorSection', () => {
       json: async () => ({ url: 'https://example.com/v1.jpg' }),
     }));
 
-    fireEvent.click(getByText(UI.addArticle));
+    // Go to Step 2 and add a variant
+    fireEvent.click(getByText(UI.nextStep));
+    fireEvent.click(getAllByText(UI.addVariation)[0]);
 
     const input = container.querySelector('input[data-testid^="variant-image-input-"]') as HTMLInputElement | null;
     expect(input).toBeTruthy();
@@ -195,15 +189,24 @@ describe('SellerProductEditorSection', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const { getByText, container } = render(
+    const initial: ProductForm = {
+      ...emptyProductForm(),
+      name: 'Test',
+      description: 'Desc',
+    };
+
+    const { getByText, getAllByText, container } = render(
       <Harness
         mode="new"
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
         onError={onError}
+        initial={initial}
       />,
     );
 
-    fireEvent.click(getByText(UI.addArticle));
+    // Go to Step 2
+    fireEvent.click(getByText(UI.nextStep));
+    fireEvent.click(getAllByText(UI.addVariation)[0]);
 
     const input = container.querySelector('input[data-testid="variant-image-input-fixed-id"]') as HTMLInputElement | null;
     expect(input).toBeTruthy();

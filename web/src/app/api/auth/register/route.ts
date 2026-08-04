@@ -2,9 +2,11 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/auth';
-import { consumePhoneOtp, normalizePhone } from '@/lib/phoneOtp';
+import { normalizePhone } from '@/lib/phoneOtp';
 import { Prisma } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { createAppLogger } from '@/lib/logger';
+import { adminAuth } from '@/lib/firebase/server';
 import { INPUT_SCHEMAS, ROLES, STORAGE_KEYS } from '@/lib/constants';
 
 const logger = createAppLogger('api.auth.register');
@@ -13,8 +15,9 @@ type RegisterBody = {
     name: string;
     role: (typeof ROLES)[keyof typeof ROLES];
     phone: string;
+    password?: string;
     address?: string;
-    otp: string;
+    firebaseToken: string;
 };
 
 function badRequest(message: string): NextResponse {
@@ -24,10 +27,11 @@ function badRequest(message: string): NextResponse {
 function parseRegisterBody(rawBody: unknown): RegisterBody | null {
     const bodyResult = INPUT_SCHEMAS.auth.registerBody.safeParse(rawBody);
     if (!bodyResult.success) {
+        logger.warn('Register validation failed', { errors: bodyResult.error.format() });
         return null;
     }
 
-    return bodyResult.data;
+    return bodyResult.data as RegisterBody;
 }
 
 function createAuthResponse(user: {
@@ -36,9 +40,10 @@ function createAuthResponse(user: {
     phone: string | null;
     name: string;
     role: string;
+    storeDisplayName?: string | null;
 }, token: string): NextResponse {
     const response = NextResponse.json({
-        user: { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role },
+        user: { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role, storeDisplayName: user.storeDisplayName },
         token,
     });
 
@@ -75,22 +80,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             return badRequest('Phone, OTP, name, and role are required');
         }
 
-        const { name, role, phone, address, otp } = body;
+        const { name, role, phone, password, address, firebaseToken } = body;
 
         const normalizedPhone = normalizePhone(phone);
-        if (!normalizedPhone) {
-            return badRequest('Phone, OTP, name, and role are required');
+        if (!normalizedPhone || !password || !firebaseToken) {
+            return badRequest('Phone, password, name, and role are required');
         }
 
-        const otpResult = await consumePhoneOtp(normalizedPhone, otp);
-        if (!otpResult.ok) {
-            return NextResponse.json({ error: otpResult.error }, { status: otpResult.status });
+        try {
+            const decodedToken = await adminAuth.verifyIdToken(firebaseToken);
+            const verifiedPhone = normalizePhone(decodedToken.phone_number || '');
+            if (verifiedPhone !== normalizedPhone) {
+                logger.warn('Phone mismatch', { expected: normalizedPhone, actual: verifiedPhone });
+                return NextResponse.json({ error: 'Phone number mismatch with verification.' }, { status: 400 });
+            }
+        } catch (error) {
+            logger.warn('Firebase token verification failed', { error });
+            return NextResponse.json({ error: 'Invalid or expired verification token.' }, { status: 401 });
         }
 
         const existing = await prisma.user.findUnique({ where: { phone: normalizedPhone } });
         if (existing) {
             return NextResponse.json({ error: 'Phone number already registered. Please login.' }, { status: 400 });
         }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
 
         const user = await prisma.user.create({
             data: {
@@ -99,7 +113,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 phone: normalizedPhone,
                 address: typeof address === 'string' && address.trim() ? address.trim() : null,
                 email: null,
-                password: null,
+                password: hashedPassword,
             },
         });
 
@@ -110,6 +124,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             phone: user.phone,
             role: userRole,
             name: user.name,
+            storeDisplayName: null,
         });
         return createAuthResponse({ ...user, role: userRole }, token);
     } catch (error) {

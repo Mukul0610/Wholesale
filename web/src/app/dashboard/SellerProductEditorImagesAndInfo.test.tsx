@@ -14,7 +14,6 @@ function Harness(props: {
   onPickImages?: () => void;
   onImagesSelected?: (files: FileList | null) => void;
   onRemoveImage?: (url: string) => void;
-  onResetSpecs?: () => void;
 }) {
   const [form, setForm] = useState<ProductForm>(props.initial ?? emptyProductForm());
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -32,24 +31,16 @@ function Harness(props: {
       onImagesSelected={props.onImagesSelected ?? (() => {})}
       onRemoveImage={props.onRemoveImage ?? (() => {})}
       onSetProductForm={(updater) => setForm((prev) => updater(prev))}
-      onResetSpecs={props.onResetSpecs ?? (() => {})}
     />
   );
 }
 
 describe('SellerProductEditorImagesAndInfo', () => {
-  it('updates basic info + category + description and technical spec fields', () => {
-    const { getByPlaceholderText, getByRole } = render(<Harness />);
+  it('updates basic info fields: name, description, material, sole type', () => {
+    const { getByPlaceholderText } = render(<Harness />);
 
     fireEvent.change(getByPlaceholderText(UI.productNamePlaceholder), {
       target: { value: 'New name' },
-    });
-    fireEvent.change(getByPlaceholderText(UI.skuPlaceholder), {
-      target: { value: 'SKU-9' },
-    });
-
-    fireEvent.change(getByRole('combobox') as HTMLSelectElement, {
-      target: { value: 'c2' },
     });
 
     fireEvent.change(getByPlaceholderText(UI.descriptionPlaceholder), {
@@ -62,17 +53,10 @@ describe('SellerProductEditorImagesAndInfo', () => {
     fireEvent.change(getByPlaceholderText(UI.soleTypePlaceholder), {
       target: { value: 'Rubber' },
     });
-    fireEvent.change(getByPlaceholderText(UI.weightPlaceholder), {
-      target: { value: '400g' },
-    });
-    fireEvent.change(getByPlaceholderText(UI.originPlaceholder), {
-      target: { value: 'IN' },
-    });
 
     expect((getByPlaceholderText(UI.productNamePlaceholder) as HTMLInputElement).value).toBe(
       'New name',
     );
-    expect((getByPlaceholderText(UI.skuPlaceholder) as HTMLInputElement).value).toBe('SKU-9');
     expect((getByPlaceholderText(UI.descriptionPlaceholder) as HTMLTextAreaElement).value).toBe(
       'Desc',
     );
@@ -82,15 +66,12 @@ describe('SellerProductEditorImagesAndInfo', () => {
     expect((getByPlaceholderText(UI.soleTypePlaceholder) as HTMLInputElement).value).toBe(
       'Rubber',
     );
-    expect((getByPlaceholderText(UI.weightPlaceholder) as HTMLInputElement).value).toBe('400g');
-    expect((getByPlaceholderText(UI.originPlaceholder) as HTMLInputElement).value).toBe('IN');
   });
 
   it('invokes upload, selection, remove, and respects disabled upload state', () => {
     const onPickImages = vi.fn();
     const onImagesSelected = vi.fn();
     const onRemoveImage = vi.fn();
-    const onResetSpecs = vi.fn();
 
     const initial: ProductForm = {
       ...emptyProductForm(),
@@ -103,7 +84,6 @@ describe('SellerProductEditorImagesAndInfo', () => {
         onPickImages={onPickImages}
         onImagesSelected={onImagesSelected}
         onRemoveImage={onRemoveImage}
-        onResetSpecs={onResetSpecs}
       />,
     );
 
@@ -120,9 +100,6 @@ describe('SellerProductEditorImagesAndInfo', () => {
     fireEvent.click(getByLabelText(UI.removeImageAriaLabel));
     expect(onRemoveImage).toHaveBeenCalledWith('https://example.com/1.jpg');
 
-    fireEvent.click(getByText(UI.reset));
-    expect(onResetSpecs).toHaveBeenCalledTimes(1);
-
     unmount();
 
     const disabledView = render(
@@ -131,7 +108,6 @@ describe('SellerProductEditorImagesAndInfo', () => {
         onPickImages={onPickImages}
         onImagesSelected={onImagesSelected}
         onRemoveImage={onRemoveImage}
-        onResetSpecs={onResetSpecs}
       />,
     );
 

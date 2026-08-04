@@ -14,8 +14,6 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     stock: 10,
     image: null,
     images: [],
-    profitCash: null,
-    profitBorrow: null,
     material: null,
     soleType: null,
     weight: null,
@@ -32,48 +30,37 @@ describe('sellerProductForm', () => {
     const form = emptyProductForm();
     expect(form).toEqual({
       name: '',
-      sku: '',
       categoryId: '',
       description: '',
-      minOrder: '1',
-      unit: 'piece',
-      price: '',
-      profitCash: '',
-      profitBorrow: '',
       images: [],
       material: '',
       soleType: '',
-      weight: '',
-      origin: '',
       variants: [],
     });
   });
 
-  it('parseProductForm maps product fields including variants and images fallback', () => {
+  it('parseProductForm maps product fields and creates migration variant for legacy data', () => {
     const product = makeProduct({
       sku: 'SKU-1',
-      profitCash: 10,
-      profitBorrow: 20,
       images: undefined,
       image: 'https://example.com/primary.jpg',
       material: 'Leather',
-      variants: [{ id: 'v1', name: 'Black', stock: 7, image: null, sizes: ['42'] }],
+      targetAudience: 'BOY_ADULT',
+      variants: [],
     });
 
     const form = parseProductForm(product);
 
     expect(form.name).toBe('Prod');
-    expect(form.sku).toBe('SKU-1');
     expect(form.categoryId).toBe('c1');
-    expect(form.price).toBe('120');
-    expect(form.minOrder).toBe('2');
-    expect(form.profitCash).toBe('10');
-    expect(form.profitBorrow).toBe('20');
     expect(form.images).toEqual(['https://example.com/primary.jpg']);
     expect(form.material).toBe('Leather');
-    expect(form.variants).toEqual([
-      { id: 'v1', name: 'Black', stock: '7', image: '', sizes: ['42'] },
-    ]);
+    // Legacy data should be migrated into a variant
+    expect(form.variants).toHaveLength(1);
+    expect(form.variants[0].sku).toBe('SKU-1');
+    expect(form.variants[0].targetAudience).toBe('BOY_ADULT');
+    expect(form.variants[0].price).toBe('120');
+    expect(form.variants[0].minOrder).toBe('2');
   });
 
   it('parseProductForm applies defaults for nullable fields and prefers images[] over image', () => {
@@ -83,8 +70,6 @@ describe('sellerProductForm', () => {
       minOrder: null as unknown as Product['minOrder'],
       unit: '',
       price: null as unknown as Product['price'],
-      profitCash: null,
-      profitBorrow: null,
       images: ['https://example.com/a.jpg', 'https://example.com/b.jpg'],
       image: 'https://example.com/primary.jpg',
       variants: undefined,
@@ -92,92 +77,63 @@ describe('sellerProductForm', () => {
 
     const form = parseProductForm(product);
 
-    expect(form.sku).toBe('');
     expect(form.categoryId).toBe('');
-    expect(form.minOrder).toBe('1');
-    expect(form.unit).toBe('piece');
-    expect(form.price).toBe('');
-    expect(form.profitCash).toBe('');
-    expect(form.profitBorrow).toBe('');
     expect(form.images).toEqual([
       'https://example.com/a.jpg',
       'https://example.com/b.jpg',
     ]);
+    // No sku/price/targetAudience means no migration variant
     expect(form.variants).toEqual([]);
   });
 
-  it('computeProductStock sums variant stocks and treats invalid as zero', () => {
+  it('computeProductStock returns zero', () => {
     const base = emptyProductForm();
     expect(computeProductStock(base)).toBe(0);
-
-    const stock = computeProductStock({
-      ...base,
-      variants: [
-        { id: 'v1', name: 'A', stock: '2', image: '', sizes: [] },
-        { id: 'v2', name: 'B', stock: 'not-a-number', image: '', sizes: [] },
-        { id: 'v3', name: 'C', stock: '   ', image: '', sizes: [] },
-        { id: 'v4', name: 'D', stock: '3', image: '', sizes: [] },
-      ],
-    });
-
-    expect(stock).toBe(5);
   });
 
   it('buildProductSavePayload trims and normalizes optional fields', () => {
     const payload = buildProductSavePayload({
       ...emptyProductForm(),
       name: 'N',
-      sku: '  ',
       categoryId: '',
       description: 'D',
-      minOrder: '  ',
-      unit: '  ',
-      price: '100',
-      profitCash: '',
-      profitBorrow: ' 15 ',
       images: ['https://example.com/1.jpg', 'https://example.com/2.jpg'],
       material: '  ',
       soleType: 'Rubber',
       variants: [
-        { id: 'tmp1', name: ' ', stock: '5', image: 'x', sizes: [] },
-        { id: 'tmp2', name: 'Var', stock: '7', image: ' ', sizes: ['42'] },
+        { id: 'tmp1', name: 'v1', sku: '', targetAudience: '', sizeStart: '', sizeEnd: '', minOrder: '5', unit: 'loose', price: '100', image: 'x' },
+        { id: 'tmp2', name: 'v2', sku: 'S1', targetAudience: 'BOY_KIDS', sizeStart: '6', sizeEnd: '10', minOrder: '2', unit: 'box', price: '200', image: '' },
       ],
     });
 
     expect(payload).toMatchObject({
       name: 'N',
-      sku: null,
       categoryId: null,
       description: 'D',
-      minOrder: 1,
-      unit: 'piece',
-      price: 100,
-      profitCash: null,
-      profitBorrow: 15,
       images: ['https://example.com/1.jpg', 'https://example.com/2.jpg'],
       image: 'https://example.com/1.jpg',
       material: null,
       soleType: 'Rubber',
-      stock: 7,
-      variants: [{ name: 'Var', stock: 7, image: null, sizes: ['42'] }],
+      // First variant data promoted to top-level
+      sku: null,
+      minOrder: 5,
+      unit: 'loose',
+      price: 100,
+      stock: 0,
     });
+
+    expect(payload.variants).toHaveLength(2);
   });
 
-  it('buildProductSavePayload returns null/undefined for invalid numeric fields and keeps non-empty variant images', () => {
+  it('buildProductSavePayload returns undefined price for invalid numeric fields', () => {
     const payload = buildProductSavePayload({
       ...emptyProductForm(),
       name: 'N',
-      sku: ' SKU ',
       categoryId: ' c1 ',
       description: 'D',
-      minOrder: '2',
-      unit: ' pairs ',
-      price: 'abc',
-      profitCash: 'nope',
-      profitBorrow: '',
       images: [],
       variants: [
-        { id: 'tmp1', name: 'Var', stock: '7', image: ' https://example.com/v.jpg ', sizes: [] },
+        { id: 'tmp1', name: 'v3', sku: ' SKU ', targetAudience: '', sizeStart: '', sizeEnd: '', minOrder: '2', unit: ' pairs ', price: 'abc', image: ' https://example.com/v.jpg ' },
       ],
     });
 
@@ -187,11 +143,10 @@ describe('sellerProductForm', () => {
       minOrder: 2,
       unit: 'pairs',
       price: undefined,
-      profitCash: null,
-      profitBorrow: null,
       image: null,
-      stock: 7,
-      variants: [{ name: 'Var', stock: 7, image: 'https://example.com/v.jpg', sizes: [] }],
+      stock: 0,
     });
+
+    expect(payload.variants).toHaveLength(1);
   });
 });

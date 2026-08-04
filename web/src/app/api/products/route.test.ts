@@ -30,55 +30,29 @@ describe('api/products', () => {
     await expect(res.json()).resolves.toEqual({ products: [{ id: 'p1' }] });
   });
 
-  it('GET sanitizes prices for non-seller viewers', async () => {
+  it('GET returns products for buyer viewers without price alteration', async () => {
     getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
     productFindMany.mockResolvedValue([
-      { id: 'p1', sellerId: 's1', price: 10, profitCash: 2, profitBorrow: 3, seller: { storePublic: false } },
-      { id: 'p2', sellerId: 's2', price: 20, profitCash: 1, profitBorrow: 1, seller: { storePublic: true } },
+      { id: 'p1', sellerId: 's1', price: 10, seller: { storePublic: false } },
+      { id: 'p2', sellerId: 's2', price: 20, seller: { storePublic: true } },
     ]);
-    customerFindMany.mockResolvedValue([{ sellerId: 's1', type: 'CASH' }]);
     const { GET } = await import('./route');
 
     const res = await GET({ url: 'http://x/api/products' } as never);
     const body = await res.json();
-    expect(body.products[0].price).toBe(12);
-    expect(body.products[0].priceVisible).toBe(true);
+    expect(body.products[0].price).toBe(10);
     expect(body.products[1].price).toBe(20);
-    expect(body.products[1].priceMode).toBe('BASE');
   });
 
-  it('GET hides private seller price when access is missing', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
-    productFindMany.mockResolvedValue([{ id: 'p3', sellerId: 's3', price: 20, profitCash: 1, profitBorrow: 2, seller: { storePublic: false } }]);
-    customerFindMany.mockResolvedValue([]);
-    const { GET } = await import('./route');
-
-    const res = await GET({ url: 'http://x/api/products' } as never);
-    const body = await res.json();
-    expect(body.products[0].price).toBe(0);
-    expect(body.products[0].priceVisible).toBe(false);
-  });
-
-  it('GET applies BORROWER markup for private seller access', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
-    productFindMany.mockResolvedValue([{ id: 'p4', sellerId: 's4', price: 50, profitCash: 2, profitBorrow: 7, seller: { storePublic: false } }]);
-    customerFindMany.mockResolvedValue([{ sellerId: 's4', type: 'BORROWER' }]);
-    const { GET } = await import('./route');
-
-    const res = await GET({ url: 'http://x/api/products' } as never);
-    const body = await res.json();
-    expect(body.products[0].price).toBe(57);
-    expect(body.products[0].priceMode).toBe('BORROWER');
-  });
-
-  it('GET skips access lookup for anonymous viewers', async () => {
+  it('GET returns products for anonymous viewers', async () => {
     getAuthUser.mockResolvedValue(null);
-    productFindMany.mockResolvedValue([{ id: 'p5', sellerId: 's5', price: 10, profitCash: 1, profitBorrow: 1, seller: { storePublic: false } }]);
+    productFindMany.mockResolvedValue([{ id: 'p5', sellerId: 's5', price: 10, seller: { storePublic: false } }]);
     const { GET } = await import('./route');
 
     const res = await GET({ url: 'http://x/api/products' } as never);
     expect(res.status).toBe(200);
-    expect(customerFindMany).not.toHaveBeenCalled();
+    const body = await res.json();
+    expect(body.products[0].price).toBe(10);
   });
 
   it('GET returns 500 on unexpected errors', async () => {
@@ -179,8 +153,6 @@ describe('api/products', () => {
         name: 'P3',
         price: '30.5',
         categoryId: 'cat-1',
-        profitCash: null,
-        profitBorrow: null,
         minOrder: '2',
         stock: '5',
         material: ' m ',
@@ -224,7 +196,7 @@ describe('api/products', () => {
       data: expect.objectContaining({
         unit: 'kg',
         variants: {
-          create: [{ name: 'V1', stock: 0, image: null, sizes: [] }],
+          create: [{ name: 'V1', stock: 0, image: null, sizes: [], sku: null, price: null, minOrder: 1, unit: 'loose', targetAudience: null, sizeStart: null, sizeEnd: null }],
         },
       }),
     }));

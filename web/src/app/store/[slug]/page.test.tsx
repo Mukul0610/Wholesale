@@ -16,7 +16,7 @@ describe('store/[slug] page', () => {
     vi.unstubAllGlobals();
   });
 
-  it('calls store API with token and renders locked/unlocked prices', async () => {
+  it('calls store API with token and renders prices', async () => {
     useParams.mockReturnValue({ slug: 'new-rai' });
     useSearchParams.mockReturnValue({ get: (key: string) => (key === 'token' ? 't1' : null) });
 
@@ -39,14 +39,12 @@ describe('store/[slug] page', () => {
             name: 'P1',
             unit: 'piece',
             price: 10,
-            priceVisible: true,
           },
           {
             id: 'p2',
             name: 'P2',
             unit: 'piece',
             price: 0,
-            priceVisible: false,
           },
         ],
       }),
@@ -58,7 +56,6 @@ describe('store/[slug] page', () => {
 
     await findByText('P1');
     await findByText('P2');
-    await findByText(UI_STRINGS.storefront.lockedPrice);
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/stores/new-rai?token=t1');
@@ -125,7 +122,7 @@ describe('store/[slug] page', () => {
           bannerUrl: null,
           storePublic: false,
         },
-        products: [{ id: 'p1', name: 'P1', unit: 'piece', price: 10, priceVisible: true }],
+        products: [{ id: 'p1', name: 'P1', unit: 'piece', price: 10 }],
       }),
     })));
 
@@ -174,7 +171,6 @@ describe('store/[slug] page', () => {
             name: 'Gallery Product',
             unit: 'piece',
             price: 10,
-            priceVisible: true,
             image: '',
             images: ['/gallery.png'],
             category: { id: 'c1', name: 'Cat', icon: '🥾' },
@@ -184,7 +180,6 @@ describe('store/[slug] page', () => {
             name: 'Icon Product',
             unit: 'piece',
             price: 10,
-            priceVisible: true,
             image: null,
             images: [],
             category: { id: 'c2', name: 'Cat 2', icon: '🥾' },
@@ -253,27 +248,27 @@ describe('store/[slug] page', () => {
             name: 'Alpha Boot',
             unit: 'pair',
             price: 10,
-            priceVisible: true,
             stock: 5,
             category: { id: 'c1', name: 'Boots' },
+            variants: [{ targetAudience: 'BOY_ADULT', sizes: [], sizeStart: '6', sizeEnd: '10' }],
           },
           {
             id: 'p2',
             name: 'Beta Boot',
             unit: 'pair',
             price: 12,
-            priceVisible: true,
             stock: 2,
             category: { id: 'c1', name: 'Boots' },
+            variants: [{ targetAudience: 'BOY_ADULT', sizes: [], sizeStart: '7', sizeEnd: '9' }],
           },
           {
             id: 'p3',
             name: 'Zeta Sandal',
             unit: 'pair',
             price: 8,
-            priceVisible: true,
             stock: 9,
             category: { id: 'c2', name: 'Sandals' },
+            variants: [{ targetAudience: 'GIRL_KIDS', sizes: [], sizeStart: '1', sizeEnd: '3' }],
           },
         ],
       }),
@@ -284,20 +279,29 @@ describe('store/[slug] page', () => {
 
     await findByText('Alpha Boot');
 
-    fireEvent.change(getByLabelText(UI_STRINGS.storefront.searchLabel), { target: { value: 'beta' } });
-    await findByText('Beta Boot');
-    expect(queryByText('Alpha Boot')).toBeNull();
+    await findByText('Alpha Boot');
 
-    fireEvent.change(getByLabelText(UI_STRINGS.storefront.searchLabel), { target: { value: '' } });
-    fireEvent.change(getByLabelText(UI_STRINGS.storefront.categoryLabel), { target: { value: 'c1' } });
+    fireEvent.change(getByLabelText('Target Audience'), { target: { value: 'BOY_ADULT' } });
     await findByText('Alpha Boot');
     expect(queryByText('Zeta Sandal')).toBeNull();
 
-    fireEvent.change(getByLabelText(UI_STRINGS.storefront.sortLabel), { target: { value: 'name-desc' } });
-    const names = Array.from(container.querySelectorAll('.product-card-name')).map((node) => node.textContent);
-    expect(names).toEqual(['Beta Boot', 'Alpha Boot']);
+    fireEvent.change(getByLabelText('Size Range'), { target: { value: '6 - 10' } });
+    await findByText('Alpha Boot');
+    expect(queryByText('Beta Boot')).toBeNull();
 
-    fireEvent.change(getByLabelText(UI_STRINGS.storefront.searchLabel), { target: { value: 'missing' } });
+    fireEvent.change(getByLabelText('Target Audience'), { target: { value: 'all' } });
+    fireEvent.change(getByLabelText('Size Range'), { target: { value: 'all' } });
+
+    // Default sort is priceAsc
+    const names = Array.from(container.querySelectorAll('.product-card-name')).map((node) => node.textContent);
+    expect(names).toEqual(['Zeta Sandal', 'Alpha Boot', 'Beta Boot']);
+
+    fireEvent.change(getByLabelText(UI_STRINGS.storefront.sortLabel), { target: { value: 'name-desc' } });
+    const namesDesc = Array.from(container.querySelectorAll('.product-card-name')).map((node) => node.textContent);
+    expect(namesDesc).toEqual(['Zeta Sandal', 'Beta Boot', 'Alpha Boot']);
+
+    fireEvent.change(getByLabelText('Target Audience'), { target: { value: 'BOY_ADULT' } });
+    fireEvent.change(getByLabelText('Size Range'), { target: { value: '1 - 3' } });
     await findByText(UI_STRINGS.storefront.noProducts);
   });
 });

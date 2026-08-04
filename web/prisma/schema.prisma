@@ -84,8 +84,6 @@ model Product {
   sku         String?
   description String
   price       Float
-  profitCash  Float?
-  profitBorrow Float?
   minOrder    Int      @default(1)
   unit        String   @default("piece")
   stock       Int      @default(0)
@@ -95,6 +93,9 @@ model Product {
   soleType    String?
   weight      String?
   origin      String?
+  targetAudience String?
+  sizeStart   String?
+  sizeEnd     String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -113,6 +114,13 @@ model ProductVariant {
   stock     Int      @default(0)
   image     String?
   sizes     String[] @default([])
+  sku            String?
+  price          Float?
+  minOrder       Int      @default(1)
+  unit           String   @default("loose")
+  targetAudience String?
+  sizeStart      String?
+  sizeEnd        String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

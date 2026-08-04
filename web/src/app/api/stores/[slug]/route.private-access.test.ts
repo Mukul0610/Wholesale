@@ -38,8 +38,6 @@ describe('api/stores/[slug] private access', () => {
         price: 10,
         unit: 'piece',
         sellerId: 's1',
-        profitCash: 2,
-        profitBorrow: 7,
         seller: { id: 's1', name: 'Seller', storePublic: false },
         category: { id: 'c1', name: 'Cat' },
         variants: [],
@@ -49,7 +47,7 @@ describe('api/stores/[slug] private access', () => {
     const { GET } = await import('./route');
     const res = await GET(
       { url: 'http://x/api/stores/new-rai' } as never,
-      { params: { slug: 'new-rai' } } as never,
+      { params: Promise.resolve({ slug: 'new-rai' }) } as never,
     );
     const body = await res.json();
     expect(body.products[0].priceVisible).toBe(false);
@@ -57,7 +55,7 @@ describe('api/stores/[slug] private access', () => {
     expect(customerFindFirst).not.toHaveBeenCalled();
   });
 
-  it('private store hides prices when access type is unrecognized', async () => {
+  it('private store shows price when customer access is found', async () => {
     getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
     userFindFirst.mockResolvedValue({
       id: 's1',
@@ -76,22 +74,19 @@ describe('api/stores/[slug] private access', () => {
         price: 10,
         unit: 'piece',
         sellerId: 's1',
-        profitCash: 2,
-        profitBorrow: 7,
         seller: { id: 's1', name: 'Seller', storePublic: false },
         category: { id: 'c1', name: 'Cat' },
         variants: [],
       },
     ]);
-    customerFindFirst.mockResolvedValue({ type: 'UNKNOWN' });
+    customerFindFirst.mockResolvedValue({ id: 'c1' });
 
     const { GET } = await import('./route');
     const res = await GET(
       { url: 'http://x/api/stores/new-rai' } as never,
-      { params: { slug: 'new-rai' } } as never,
+      { params: Promise.resolve({ slug: 'new-rai' }) } as never,
     );
     const body = await res.json();
-    expect(body.products[0].priceVisible).toBe(false);
-    expect(body.products[0].price).toBe(0);
+    expect(body.products[0].price).toBe(10);
   });
 });

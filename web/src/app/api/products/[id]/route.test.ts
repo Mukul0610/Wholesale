@@ -37,69 +37,32 @@ describe('api/products/[id]', () => {
 
   it('GET returns raw product for seller', async () => {
     getAuthUser.mockResolvedValue({ role: 'SELLER' });
-    findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
+    findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10 });
     const { GET } = await import('./route');
     const res = await GET({} as never, { params: Promise.resolve({ id: 'p1' }) });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.product.id).toBe('p1');
+    expect(body.product.price).toBe(10);
   });
 
-  it('GET masks price when private and buyer has no access', async () => {
+  it('GET returns product for buyer', async () => {
     getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
-    findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
-    findFirst.mockResolvedValue(null);
+    findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10 });
     const { GET } = await import('./route');
     const res = await GET({} as never, { params: Promise.resolve({ id: 'p1' }) });
     const body = await res.json();
-    expect(body.product.price).toBe(0);
-    expect(body.product.priceVisible).toBe(false);
+    expect(body.product.price).toBe(10);
   });
 
-  it('GET computes borrower price for private seller with access', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
-    findUnique.mockResolvedValue({ id: 'p1', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
-    findFirst.mockResolvedValue({ type: 'BORROWER' });
-    const { GET } = await import('./route');
-    const res = await GET({} as never, { params: Promise.resolve({ id: 'p1' }) });
-    const body = await res.json();
-    expect(body.product.price).toBe(12);
-    expect(body.product.priceVisible).toBe(true);
-    expect(body.product.priceMode).toBe('BORROWER');
-  });
-
-  it('GET returns base price for public seller', async () => {
+  it('GET returns price for public seller', async () => {
     getAuthUser.mockResolvedValue(null);
-    findUnique.mockResolvedValue({ id: 'p2', seller: { storePublic: true }, sellerId: 's1', price: 40, profitCash: 2, profitBorrow: 3 });
+    findUnique.mockResolvedValue({ id: 'p2', seller: { storePublic: true }, sellerId: 's1', price: 40 });
     const { GET } = await import('./route');
 
     const res = await GET({} as never, { params: Promise.resolve({ id: 'p2' }) });
     const body = await res.json();
     expect(body.product.price).toBe(40);
-    expect(body.product.priceMode).toBe('BASE');
-  });
-
-  it('GET hides price for private seller when buyer phone is missing', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '   ' });
-    findUnique.mockResolvedValue({ id: 'p4', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 1, profitBorrow: 2 });
-    const { GET } = await import('./route');
-
-    const res = await GET({} as never, { params: Promise.resolve({ id: 'p4' }) });
-    const body = await res.json();
-    expect(body.product.price).toBe(0);
-    expect(body.product.priceVisible).toBe(false);
-  });
-
-  it('GET computes CASH mode when private seller access is non-borrower', async () => {
-    getAuthUser.mockResolvedValue({ role: 'BUYER', phone: '123' });
-    findUnique.mockResolvedValue({ id: 'p3', seller: { storePublic: false }, sellerId: 's1', price: 10, profitCash: 4, profitBorrow: 8 });
-    findFirst.mockResolvedValue({ type: 'CASH' });
-    const { GET } = await import('./route');
-
-    const res = await GET({} as never, { params: Promise.resolve({ id: 'p3' }) });
-    const body = await res.json();
-    expect(body.product.price).toBe(14);
-    expect(body.product.priceMode).toBe('CASH');
   });
 
   it('GET returns 500 on unexpected error', async () => {
@@ -153,8 +116,6 @@ describe('api/products/[id]', () => {
         sku: null,
         description: 11,
         price: '',
-        profitCash: null,
-        profitBorrow: 'abc',
         minOrder: '',
         unit: ' ',
         stock: '',
@@ -175,8 +136,6 @@ describe('api/products/[id]', () => {
         sku: null,
         description: undefined,
         price: undefined,
-        profitCash: null,
-        profitBorrow: undefined,
         minOrder: undefined,
         unit: undefined,
         stock: undefined,
@@ -211,7 +170,7 @@ describe('api/products/[id]', () => {
         image: 'a.jpg',
         images: ['a.jpg'],
         variants: expect.objectContaining({
-          create: [{ name: 'Blue', stock: 3, image: null, sizes: ['M'] }],
+          create: [{ name: 'Blue', stock: 3, image: null, sizes: ['M'], sku: null, price: null, minOrder: 1, unit: 'loose', targetAudience: null, sizeStart: null, sizeEnd: null }],
         }),
       }),
     }));
@@ -229,8 +188,6 @@ describe('api/products/[id]', () => {
         sku: ' SKU-1 ',
         description: 'Desc',
         price: '12',
-        profitCash: '2',
-        profitBorrow: null,
         minOrder: '3',
         unit: 'piece',
         stock: '4',
@@ -251,8 +208,6 @@ describe('api/products/[id]', () => {
         sku: 'SKU-1',
         description: 'Desc',
         price: 12,
-        profitCash: 2,
-        profitBorrow: null,
         minOrder: 3,
         unit: 'piece',
         stock: 4,
@@ -265,7 +220,7 @@ describe('api/products/[id]', () => {
         origin: 'IN',
         variants: {
           deleteMany: {},
-          create: [{ name: 'Variant A', stock: 0, image: null, sizes: [] }],
+          create: [{ name: 'Variant A', stock: 0, image: null, sizes: [], sku: null, price: null, minOrder: 1, unit: 'loose', targetAudience: null, sizeStart: null, sizeEnd: null }],
         },
       }),
     }));
@@ -308,5 +263,4 @@ describe('api/products/[id]', () => {
     const res = await DELETE({} as never, { params: Promise.resolve({ id: 'p1' }) });
     expect(res.status).toBe(500);
   });
-
 });

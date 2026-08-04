@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
-import { CUSTOMER_TYPES, ROLES } from '@/lib/constants';
+import { ROLES } from '@/lib/constants';
 
 const logger = createAppLogger('api.orders');
 
@@ -64,8 +64,6 @@ async function resolveUnitPrice(product: {
     price: number;
     seller: { storePublic: boolean };
     sellerId: string;
-    profitBorrow: number | null;
-    profitCash: number | null;
 }, buyerPhone: string): Promise<number | NextResponse> {
     if (product.seller.storePublic) {
         return product.price;
@@ -73,7 +71,7 @@ async function resolveUnitPrice(product: {
 
     const access = await prisma.customer.findFirst({
         where: { sellerId: product.sellerId, phone: buyerPhone },
-        select: { type: true },
+        select: { id: true },
     });
 
     if (!access) {
@@ -83,11 +81,7 @@ async function resolveUnitPrice(product: {
         );
     }
 
-    const add =
-        access.type === CUSTOMER_TYPES.BORROWER
-            ? (product.profitBorrow ?? 0)
-            : (product.profitCash ?? 0);
-    return product.price + add;
+    return product.price;
 }
 
 async function buildPreparedItems(items: OrderInputItem[], buyerPhone: string): Promise<{

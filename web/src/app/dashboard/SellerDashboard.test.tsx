@@ -219,7 +219,7 @@ describe('SellerDashboard', () => {
     mockPathname = ROUTES.dashboardProductsNew;
     vi.stubGlobal('fetch', createFetchMock({ productSaveOk: true }));
 
-    const { findByText, getByText, getByPlaceholderText } = render(
+    const { findByText, getByText, getAllByText, getByPlaceholderText } = render(
       <SellerDashboard
         user={{ userId: 's1', email: 's@example.com', name: 'Seller', role: 'SELLER' }}
         categories={[{ id: 'c1', name: 'Cat', icon: 'x' }]}
@@ -228,7 +228,15 @@ describe('SellerDashboard', () => {
     );
 
     await findByText(SELLER_DASHBOARD_UI.products.basicInfoTitle);
+    // Step 1: fill name and description
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.productNamePlaceholder), { target: { value: 'New Product' } });
+    fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.descriptionPlaceholder), { target: { value: 'A great product' } });
+    // Go to Step 2
+    fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.nextStep));
+    // Add a variation
+    await findByText(SELLER_DASHBOARD_UI.products.step2Title);
+    fireEvent.click(getAllByText(SELLER_DASHBOARD_UI.products.addVariation)[0]);
+    // Fill variation price
     fireEvent.change(getByPlaceholderText(SELLER_DASHBOARD_UI.products.basePricePlaceholder), { target: { value: '120' } });
     fireEvent.click(getByText(SELLER_DASHBOARD_UI.products.saveAndPublish));
 

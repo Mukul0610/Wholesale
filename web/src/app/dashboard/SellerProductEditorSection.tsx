@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { API_ENDPOINTS, UI_STRINGS } from '@/lib/constants';
 import type { Category } from '@/lib/types';
 import type { ProductForm, ProductVariantForm } from './sellerProductForm';
+import { emptyVariantForm } from './sellerProductForm';
 import { SellerProductEditorImagesAndInfo } from './SellerProductEditorImagesAndInfo';
 import { SellerProductEditorPricingAndVariants } from './SellerProductEditorPricingAndVariants';
 
@@ -17,13 +18,10 @@ function newLocalId(): string {
     return `tmp_${Date.now()}_${Math.random().toString(16).slice(2)}`;
 }
 
-function unitOptions(): Array<{ value: string; label: string } > {
+function unitOptions(): Array<{ value: string; label: string }> {
     return [
-        { value: 'pairs', label: UI.unitPairs },
-        { value: 'piece', label: UI.unitPiece },
-        { value: 'kg', label: UI.unitKg },
+        { value: 'loose', label: UI.unitLoose },
         { value: 'box', label: UI.unitBox },
-        { value: 'pack', label: UI.unitPack },
     ];
 }
 
@@ -61,6 +59,7 @@ export function SellerProductEditorSection(props: {
     const imageInputRef = useRef<HTMLInputElement | null>(null);
     const variantInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
+    const [step, setStep] = useState<1 | 2>(1);
     const [uploadingImages, setUploadingImages] = useState(false);
     const [uploadingVariantIds, setUploadingVariantIds] = useState<Record<string, boolean>>({});
 
@@ -69,6 +68,12 @@ export function SellerProductEditorSection(props: {
         : UI_STRINGS.dashboardSeller.header.addNewProduct;
 
     const units = useMemo(() => unitOptions(), []);
+
+    // Check if step 1 fields are filled enough to proceed
+    const canProceedToStep2 = Boolean(
+        props.productForm.name?.trim() &&
+        props.productForm.description?.trim(),
+    );
 
     const handlePickImages = useCallback((): void => {
         const canUploadMoreImages = props.productForm.images.length < 5 && !uploadingImages;
@@ -104,43 +109,14 @@ export function SellerProductEditorSection(props: {
 
     const handleAddVariant = useCallback((): void => {
         const v: ProductVariantForm = {
+            ...emptyVariantForm(),
             id: newLocalId(),
-            name: '',
-            stock: '0',
-            image: '',
-            sizes: [],
         };
         props.onSetProductForm((prev) => ({ ...prev, variants: [...prev.variants, v] }));
     }, [props]);
 
     const handleRemoveVariant = useCallback((id: string): void => {
         props.onSetProductForm((prev) => ({ ...prev, variants: prev.variants.filter((v) => v.id !== id) }));
-    }, [props]);
-
-    const handleAddSize = useCallback((variantId: string): void => {
-        const value = prompt(UI.sizePrompt);
-        const size = typeof value === 'string' ? value.trim() : '';
-        if (!size) return;
-
-        props.onSetProductForm((prev) => ({
-            ...prev,
-            variants: prev.variants.map((v) => (
-                v.id === variantId
-                    ? { ...v, sizes: Array.from(new Set([...v.sizes, size])) }
-                    : v
-            )),
-        }));
-    }, [props]);
-
-    const handleRemoveSize = useCallback((variantId: string, size: string): void => {
-        props.onSetProductForm((prev) => ({
-            ...prev,
-            variants: prev.variants.map((v) => (
-                v.id === variantId
-                    ? { ...v, sizes: v.sizes.filter((s) => s !== size) }
-                    : v
-            )),
-        }));
     }, [props]);
 
     const handlePickVariantImage = useCallback((variantId: string): void => {
@@ -175,72 +151,138 @@ export function SellerProductEditorSection(props: {
         }
     }, [props]);
 
-    const handleResetSpecs = useCallback((): void => {
-        props.onSetProductForm((prev) => ({
-            ...prev,
-            material: '',
-            soleType: '',
-            weight: '',
-            origin: '',
-        }));
-    }, [props]);
+    const handleNextStep = useCallback((): void => {
+        if (canProceedToStep2) setStep(2);
+    }, [canProceedToStep2]);
+
+    const handleBackStep = useCallback((): void => {
+        setStep(1);
+    }, []);
 
     return (
         <div>
+            {/* Header bar */}
             <div className="flex-between mb-3">
                 <div>
                     <h1 className="page-title">{title}</h1>
+                    {/* Step indicator */}
+                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', alignItems: 'center' }}>
+                        <div
+                            style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '0.8rem',
+                                fontWeight: 700,
+                                background: 'var(--primary)',
+                                color: '#fff',
+                            }}
+                        >
+                            1
+                        </div>
+                        <div
+                            style={{
+                                width: 40,
+                                height: 2,
+                                background: step === 2 ? 'var(--primary)' : 'var(--border-color)',
+                                transition: 'background 0.3s',
+                            }}
+                        />
+                        <div
+                            style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '0.8rem',
+                                fontWeight: 700,
+                                background: step === 2 ? 'var(--primary)' : 'var(--border-color)',
+                                color: step === 2 ? '#fff' : 'var(--text-secondary)',
+                                transition: 'all 0.3s',
+                            }}
+                        >
+                            2
+                        </div>
+                    </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button className="btn btn-secondary" onClick={props.onDiscard}>
                         {UI.discard}
                     </button>
-                    <button
-                        className="btn btn-primary"
-                        onClick={props.onSave}
-                        disabled={props.saving}
-                    >
-                        {props.saving ? UI.uploading : UI.saveAndPublish}
-                    </button>
                 </div>
             </div>
 
-            <div
-                style={{
-                    display: 'flex',
-                    gap: '1rem',
-                    alignItems: 'flex-start',
-                    flexWrap: 'wrap',
-                }}
-            >
-                <SellerProductEditorImagesAndInfo
-                    categories={props.categories}
-                    productForm={props.productForm}
-                    uploadingImages={uploadingImages}
-                    imageInputRef={imageInputRef}
-                    onPickImages={handlePickImages}
-                    onImagesSelected={(files) => void handleImagesSelected(files)}
-                    onRemoveImage={handleRemoveImage}
-                    onSetProductForm={props.onSetProductForm}
-                    onResetSpecs={handleResetSpecs}
-                />
+            {/* Step Content */}
+            {step === 1 ? (
+                <div>
+                    <SellerProductEditorImagesAndInfo
+                        categories={props.categories}
+                        productForm={props.productForm}
+                        uploadingImages={uploadingImages}
+                        imageInputRef={imageInputRef}
+                        onPickImages={handlePickImages}
+                        onImagesSelected={(files) => void handleImagesSelected(files)}
+                        onRemoveImage={handleRemoveImage}
+                        onSetProductForm={props.onSetProductForm}
+                    />
 
-                <SellerProductEditorPricingAndVariants
-                    productForm={props.productForm}
-                    units={units}
-                    uploadingVariantIds={uploadingVariantIds}
-                    registerVariantInput={handleRegisterVariantInput}
-                    onSetProductForm={props.onSetProductForm}
-                    onAddVariant={handleAddVariant}
-                    onRemoveVariant={handleRemoveVariant}
-                    onPickVariantImage={handlePickVariantImage}
-                    onVariantFilesSelected={(id, files) =>
-                        void handleVariantFileSelected(id, files)
-                    }
-                    onAddSize={handleAddSize}
-                    onRemoveSize={handleRemoveSize}
-                />
-            </div>
+                    <div style={{ maxWidth: 720, margin: '1.5rem auto 0', display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                            className="btn btn-primary"
+                            onClick={handleNextStep}
+                            disabled={!canProceedToStep2}
+                            style={{ minWidth: 140, fontSize: '1rem', padding: '0.75rem 1.5rem' }}
+                        >
+                            {UI.nextStep}
+                        </button>
+                    </div>
+                </div>
+            ) : (
+                <div>
+                    <SellerProductEditorPricingAndVariants
+                        productForm={props.productForm}
+                        units={units}
+                        uploadingVariantIds={uploadingVariantIds}
+                        registerVariantInput={handleRegisterVariantInput}
+                        onSetProductForm={props.onSetProductForm}
+                        onAddVariant={handleAddVariant}
+                        onRemoveVariant={handleRemoveVariant}
+                        onPickVariantImage={handlePickVariantImage}
+                        onVariantFilesSelected={(id, files) =>
+                            void handleVariantFileSelected(id, files)
+                        }
+                    />
+
+                    <div style={{
+                        maxWidth: 720,
+                        margin: '1.5rem auto 0',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                    }}>
+                        <button
+                            className="btn btn-secondary"
+                            onClick={handleBackStep}
+                            style={{ minWidth: 120, fontSize: '1rem', padding: '0.75rem 1.5rem' }}
+                        >
+                            {UI.backStep}
+                        </button>
+                        <button
+                            className="btn btn-primary"
+                            onClick={props.onSave}
+                            disabled={props.saving || props.productForm.variants.length === 0}
+                            style={{ minWidth: 160, fontSize: '1rem', padding: '0.75rem 1.5rem' }}
+                        >
+                            {props.saving ? UI.uploading : UI.saveAndPublish}
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

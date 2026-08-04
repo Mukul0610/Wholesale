@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { createAppLogger } from '@/lib/logger';
-import { CUSTOMER_TYPES, INPUT_SCHEMAS, PRICE_MODES, ROLES, UI_STRINGS } from '@/lib/constants';
+import { INPUT_SCHEMAS, ROLES, UI_STRINGS } from '@/lib/constants';
 import { deleteFromR2 } from '@/lib/r2';
 import { asStringArray, parseOptionalFloat, parseOptionalInt } from '../shared';
 
@@ -15,6 +15,13 @@ type ProductVariantInput = {
     stock: number;
     image: string | null;
     sizes: string[];
+    sku: string | null;
+    price: number | null;
+    minOrder: number;
+    unit: string;
+    targetAudience: string | null;
+    sizeStart: string | null;
+    sizeEnd: string | null;
 };
 
 type ProductUpdateData = {
@@ -22,8 +29,6 @@ type ProductUpdateData = {
     sku?: string | null;
     description?: string;
     price?: number;
-    profitCash?: number | null;
-    profitBorrow?: number | null;
     minOrder?: number;
     unit?: string;
     stock?: number;
@@ -34,14 +39,11 @@ type ProductUpdateData = {
     soleType?: string | null;
     weight?: string | null;
     origin?: string | null;
+    targetAudience?: string | null;
+    sizeStart?: string | null;
+    sizeEnd?: string | null;
     variants?: { deleteMany: Record<string, never>; create: ProductVariantInput[] };
 };
-
-function viewerPhoneFromUser(user: Awaited<ReturnType<typeof getAuthUser>>): string | null {
-    if (typeof user?.phone !== 'string') return null;
-    const t = user.phone.trim();
-    return t.length > 0 ? t : null;
-}
 
 function toOptionalString(value: unknown): string | undefined {
     if (typeof value !== 'string') return undefined;
@@ -52,43 +54,6 @@ function toOptionalString(value: unknown): string | undefined {
 function toNullableString(value: unknown): string | null | undefined {
     if (value === null) return null;
     return toOptionalString(value);
-}
-
-function parseNullableFloat(value: unknown): number | null | undefined {
-    if (value === null) return null;
-    return parseOptionalFloat(value);
-}
-
-function computeEffectivePrice(params: {
-    isPublic: boolean;
-    accessType: 'CASH' | 'BORROWER' | null;
-    price: number;
-    profitBorrow: number | null;
-    profitCash: number | null;
-}): { canSee: boolean; effectivePrice: number } {
-    const canSee = params.isPublic || Boolean(params.accessType);
-    if (!canSee) return { canSee: false, effectivePrice: 0 };
-    if (params.isPublic) return { canSee: true, effectivePrice: params.price };
-
-    const add =
-        params.accessType === CUSTOMER_TYPES.BORROWER
-            ? (params.profitBorrow ?? 0)
-            : (params.profitCash ?? 0);
-    return { canSee: true, effectivePrice: params.price + add };
-}
-
-async function resolveAccessType(
-    userRole: string | undefined,
-    viewerPhone: string | null,
-    sellerId: string,
-): Promise<'CASH' | 'BORROWER' | null> {
-    if (userRole !== ROLES.BUYER || !viewerPhone) return null;
-    const access = await prisma.customer.findFirst({
-        where: { sellerId, phone: viewerPhone },
-        select: { type: true },
-    });
-    if (!access) return null;
-    return access.type === CUSTOMER_TYPES.BORROWER ? CUSTOMER_TYPES.BORROWER : CUSTOMER_TYPES.CASH;
 }
 
 function parseImages(body: Record<string, unknown>): { image: string | undefined; images: string[] | undefined } {
@@ -118,6 +83,13 @@ function buildVariantList(variants: unknown): ProductVariantInput[] {
                     ? String((variant as { image?: unknown }).image).trim()
                     : null,
             sizes: asStringArray((variant as { sizes?: unknown }).sizes),
+            sku: typeof (variant as { sku?: unknown }).sku === 'string' ? String((variant as { sku?: unknown }).sku).trim() || null : null,
+            price: parseOptionalFloat((variant as { price?: unknown }).price) ?? null,
+            minOrder: parseOptionalInt((variant as { minOrder?: unknown }).minOrder) ?? 1,
+            unit: typeof (variant as { unit?: unknown }).unit === 'string' ? String((variant as { unit?: unknown }).unit).trim() || 'loose' : 'loose',
+            targetAudience: typeof (variant as { targetAudience?: unknown }).targetAudience === 'string' ? String((variant as { targetAudience?: unknown }).targetAudience).trim() || null : null,
+            sizeStart: typeof (variant as { sizeStart?: unknown }).sizeStart === 'string' ? String((variant as { sizeStart?: unknown }).sizeStart).trim() || null : null,
+            sizeEnd: typeof (variant as { sizeEnd?: unknown }).sizeEnd === 'string' ? String((variant as { sizeEnd?: unknown }).sizeEnd).trim() || null : null,
         }))
         .filter((variant) => variant.name.length > 0);
 }
@@ -137,8 +109,6 @@ function buildUpdateData(
         sku: toNullableString(body.sku),
         description: toOptionalString(body.description),
         price: parseOptionalFloat(body.price),
-        profitCash: parseNullableFloat(body.profitCash),
-        profitBorrow: parseNullableFloat(body.profitBorrow),
         minOrder: parseOptionalInt(body.minOrder),
         unit: toOptionalString(body.unit),
         stock: parseOptionalInt(body.stock),
@@ -149,6 +119,9 @@ function buildUpdateData(
         soleType: toNullableString(body.soleType),
         weight: toNullableString(body.weight),
         origin: toNullableString(body.origin),
+        targetAudience: toNullableString(body.targetAudience),
+        sizeStart: toNullableString(body.sizeStart),
+        sizeEnd: toNullableString(body.sizeEnd),
         variants: variantsPayload,
     };
 }
@@ -188,8 +161,6 @@ export async function GET(
         const id = parseProductId(rawId);
         if (!id) return NextResponse.json({ error: UI.invalidId }, { status: 400 });
 
-        const user = await getAuthUser();
-
         const product = await prisma.product.findUnique({
             where: { id },
             include: {
@@ -201,28 +172,7 @@ export async function GET(
 
         if (!product) return NextResponse.json({ error: UI.notFound }, { status: 404 });
 
-        if (user?.role === ROLES.SELLER) return NextResponse.json({ product });
-
-        const viewerPhone = viewerPhoneFromUser(user);
-        const isPublic = Boolean(product.seller?.storePublic);
-        const accessType = await resolveAccessType(user?.role, viewerPhone, product.sellerId);
-
-        const visibility = computeEffectivePrice({
-            isPublic,
-            accessType,
-            price: product.price,
-            profitBorrow: product.profitBorrow,
-            profitCash: product.profitCash,
-        });
-
-        const sanitized = {
-            ...product,
-            price: visibility.effectivePrice,
-            priceVisible: visibility.canSee,
-            priceMode: isPublic ? PRICE_MODES.BASE : accessType,
-        };
-
-        return NextResponse.json({ product: sanitized });
+        return NextResponse.json({ product });
     } catch (error) {
         logger.error('Product by id GET error', undefined, error);
         return NextResponse.json({ error: UI.serverError }, { status: 500 });

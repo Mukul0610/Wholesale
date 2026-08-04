@@ -41,49 +41,87 @@ function getProductPreviewImage(product: { image?: string | null; images?: strin
   return null;
 }
 
-export function buildCategoryOptions(products: StoreProduct[]): CategoryOption[] {
-  const options = new Map<string, string>();
+export const ALL_AUDIENCE = 'all';
+export const ALL_SIZE = 'all';
+
+const AUDIENCE_LABELS: Record<string, string> = {
+  GIRL_KIDS: UI_STRINGS.dashboardSeller.products.audienceGirlKids,
+  BOY_KIDS: UI_STRINGS.dashboardSeller.products.audienceBoyKids,
+  GIRL_ADULT: UI_STRINGS.dashboardSeller.products.audienceGirlAdult,
+  BOY_ADULT: UI_STRINGS.dashboardSeller.products.audienceBoyAdult,
+};
+
+export function buildAudienceOptions(products: StoreProduct[]): CategoryOption[] {
+  const options = new Set<string>();
   for (const product of products) {
-    const name = product.category?.name?.trim();
-    if (!name) continue;
-    const value = product.category?.id || name;
-    if (!options.has(value)) {
-      options.set(value, name);
+    if (product.targetAudience) {
+      options.add(product.targetAudience);
+    }
+    if (product.variants && Array.isArray(product.variants)) {
+      for (const v of product.variants) {
+        if (v.targetAudience) {
+          options.add(v.targetAudience);
+        }
+      }
     }
   }
 
-  const sorted = Array.from(options.entries())
-    .map(([value, label]) => ({ value, label }))
+  const sorted = Array.from(options)
+    .map(value => ({ value, label: AUDIENCE_LABELS[value] || value }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
-  return [{ value: ALL_CATEGORY, label: STOREFRONT_UI.allCategories }, ...sorted];
+  return [{ value: ALL_AUDIENCE, label: 'All Audiences' }, ...sorted];
 }
 
-function getSearchableText(product: StoreProduct): string {
-  return [product.name, product.description, product.sku, product.category?.name]
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .join(' ')
-    .toLowerCase();
+export function buildSizeOptions(products: StoreProduct[]): CategoryOption[] {
+  const options = new Set<string>();
+  for (const product of products) {
+    if (product.sizeStart && product.sizeEnd) {
+      options.add(`${product.sizeStart} - ${product.sizeEnd}`);
+    }
+    if (product.variants && Array.isArray(product.variants)) {
+      for (const v of product.variants) {
+        if (v.sizeStart && v.sizeEnd) {
+          options.add(`${v.sizeStart} - ${v.sizeEnd}`);
+        } else if (v.sizes && Array.isArray(v.sizes) && v.sizes.length > 0) {
+          options.add(v.sizes.join(', '));
+        }
+      }
+    }
+  }
+
+  const sorted = Array.from(options)
+    .map(value => ({ value, label: value }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  return [{ value: ALL_SIZE, label: 'All Size Ranges' }, ...sorted];
 }
 
-export function matchesSearch(product: StoreProduct, term: string): boolean {
-  if (!term) return true;
-  return getSearchableText(product).includes(term);
+export function matchesAudience(product: StoreProduct, selected: string): boolean {
+  if (!selected || selected === ALL_AUDIENCE) return true;
+  if (product.targetAudience === selected) return true;
+  if (product.variants && Array.isArray(product.variants)) {
+    return product.variants.some(v => v.targetAudience === selected);
+  }
+  return false;
 }
 
-export function matchesCategory(product: StoreProduct, selected: string): boolean {
-  if (!selected || selected === ALL_CATEGORY) return true;
-  return product.category?.id === selected || product.category?.name === selected;
+export function matchesSize(product: StoreProduct, selected: string): boolean {
+  if (!selected || selected === ALL_SIZE) return true;
+  if (product.sizeStart && product.sizeEnd && `${product.sizeStart} - ${product.sizeEnd}` === selected) {
+    return true;
+  }
+  if (product.variants && Array.isArray(product.variants)) {
+    return product.variants.some(v => {
+      if (v.sizeStart && v.sizeEnd && `${v.sizeStart} - ${v.sizeEnd}` === selected) return true;
+      if (v.sizes && Array.isArray(v.sizes) && v.sizes.length > 0 && v.sizes.join(', ') === selected) return true;
+      return false;
+    });
+  }
+  return false;
 }
 
 function comparePrice(a: StoreProduct, b: StoreProduct, direction: 'asc' | 'desc'): number {
-  const aVisible = Boolean(a.priceVisible);
-  const bVisible = Boolean(b.priceVisible);
-
-  if (aVisible && !bVisible) return -1;
-  if (!aVisible && bVisible) return 1;
-  if (!aVisible && !bVisible) return 0;
-
   return direction === 'asc' ? a.price - b.price : b.price - a.price;
 }
 
@@ -128,36 +166,40 @@ export function StorefrontHeader({ store }: { store: StorefrontResponse['store']
 }
 
 export function StorefrontFilters(props: {
-  search: string;
-  category: string;
+  audience: string;
+  size: string;
   sortKey: SortKey;
-  categoryOptions: CategoryOption[];
+  audienceOptions: CategoryOption[];
+  sizeOptions: CategoryOption[];
   sortOptions: SortOption[];
-  onSearchChange: (value: string) => void;
-  onCategoryChange: (value: string) => void;
+  onAudienceChange: (value: string) => void;
+  onSizeChange: (value: string) => void;
   onSortChange: (value: SortKey) => void;
 }): React.JSX.Element {
   return (
     <div className="form-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '1rem' }}>
-      <div className="form-group" style={{ flex: '1 1 220px' }}>
-        <label className="form-label" htmlFor="storefront-search">{STOREFRONT_UI.searchLabel}</label>
-        <input
-          id="storefront-search"
-          className="form-input"
-          placeholder={STOREFRONT_UI.searchPlaceholder}
-          value={props.search}
-          onChange={(event) => props.onSearchChange(event.target.value)}
-        />
+      <div className="form-group" style={{ flex: '1 1 200px' }}>
+        <label className="form-label" htmlFor="storefront-audience">Target Audience</label>
+        <select
+          id="storefront-audience"
+          className="form-select"
+          value={props.audience}
+          onChange={(event) => props.onAudienceChange(event.target.value)}
+        >
+          {props.audienceOptions.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
       </div>
       <div className="form-group" style={{ flex: '1 1 200px' }}>
-        <label className="form-label" htmlFor="storefront-category">{STOREFRONT_UI.categoryLabel}</label>
+        <label className="form-label" htmlFor="storefront-size">Size Range</label>
         <select
-          id="storefront-category"
+          id="storefront-size"
           className="form-select"
-          value={props.category}
-          onChange={(event) => props.onCategoryChange(event.target.value)}
+          value={props.size}
+          onChange={(event) => props.onSizeChange(event.target.value)}
         >
-          {props.categoryOptions.map((option) => (
+          {props.sizeOptions.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
@@ -209,12 +251,10 @@ export function StorefrontProductGrid({ products }: { products: StoreProduct[] }
               <div className="product-card-body">
                 <div className="product-card-name">{product.name}</div>
                 <div className="product-card-price">
-                  {product.priceVisible
-                    ? formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
-                        price: product.price.toLocaleString(),
-                        unit: product.unit,
-                      })
-                    : STOREFRONT_UI.lockedPrice}
+                  {formatUiString(UI_STRINGS.dashboardBuyer.products.pricePerUnitTemplate, {
+                    price: product.price.toLocaleString(),
+                    unit: product.unit,
+                  })}
                 </div>
               </div>
             </div>
