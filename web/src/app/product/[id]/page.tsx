@@ -100,6 +100,27 @@ function ErrorState({ message }: { message: string }): React.JSX.Element {
     );
 }
 
+/* ── Download Helper ─────────────────────────────────────── */
+
+async function downloadImage(url: string, filename = 'product-image'): Promise<void> {
+    try {
+        const res = await fetch(url, { mode: 'cors' });
+        const blob = await res.blob();
+        const ext = blob.type.split('/')[1] || 'jpg';
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = `${filename}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(objectUrl);
+    } catch {
+        // Fallback: open in new tab so user can save manually
+        window.open(url, '_blank');
+    }
+}
+
 /* ── Lightbox ─────────────────────────────────────────────── */
 
 function Lightbox({
@@ -127,6 +148,18 @@ function Lightbox({
         <div className="product-lightbox" onClick={onClose}>
             <button className="product-lightbox-close" onClick={onClose} aria-label="Close">
                 ✕
+            </button>
+
+            <button
+                className="product-lightbox-download"
+                aria-label="Download image"
+                title="Download image"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    void downloadImage(images[index], `product-image-${index + 1}`);
+                }}
+            >
+                ⬇
             </button>
 
             {index > 0 && (
@@ -439,6 +472,17 @@ function AllImagesGrid({
                         onClick={() => onOpenLightbox(i)}
                     >
                         <img src={url} alt={`Product image ${i + 1}`} />
+                        <button
+                            className="gallery-item-download"
+                            aria-label={`Download image ${i + 1}`}
+                            title="Download image"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                void downloadImage(url, `product-image-${i + 1}`);
+                            }}
+                        >
+                            ⬇
+                        </button>
                     </div>
                 ))}
             </div>
