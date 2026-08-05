@@ -83,7 +83,7 @@ type ProductCreateInput = {
     targetAudience: string | null;
     sizeStart: string | null;
     sizeEnd: string | null;
-    variants: Array<{ name: string; stock: number; image: string | null; sizes: string[] }>;
+    variants: ProductVariantInput[];
 };
 
 function toOptionalString(value: unknown): string | null {

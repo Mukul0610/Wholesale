@@ -76,14 +76,14 @@ export function parseProductForm(product: Product): ProductForm {
         variants: Array.isArray(product.variants) && product.variants.length > 0
             ? product.variants.map((v) => ({
                 id: v.id,
-                name: toStringOrEmpty((v as Record<string, unknown>).name),
-                sku: toStringOrEmpty((v as Record<string, unknown>).sku),
-                targetAudience: toStringOrEmpty((v as Record<string, unknown>).targetAudience),
-                sizeStart: toStringOrEmpty((v as Record<string, unknown>).sizeStart),
-                sizeEnd: toStringOrEmpty((v as Record<string, unknown>).sizeEnd),
-                minOrder: toStringOrDefaultNumber((v as Record<string, unknown>).minOrder, '1'),
-                unit: toStringOrEmpty((v as Record<string, unknown>).unit) || 'loose',
-                price: toStringOrDefaultNumber((v as Record<string, unknown>).price, ''),
+                name: toStringOrEmpty(v.name),
+                sku: toStringOrEmpty(v.sku),
+                targetAudience: toStringOrEmpty(v.targetAudience),
+                sizeStart: toStringOrEmpty(v.sizeStart),
+                sizeEnd: toStringOrEmpty(v.sizeEnd),
+                minOrder: toStringOrDefaultNumber(v.minOrder, '1'),
+                unit: toStringOrEmpty(v.unit) || 'loose',
+                price: toStringOrDefaultNumber(v.price, ''),
                 image: v.image || '',
             }))
             : product.sku || product.targetAudience || product.price

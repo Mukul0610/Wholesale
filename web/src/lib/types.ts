@@ -29,6 +29,21 @@ export interface Category {
     _count?: { products: number };
 }
 
+export interface ProductVariant {
+    id: string;
+    name: string;
+    stock: number;
+    image: string | null;
+    sizes: string[];
+    sku?: string | null;
+    price?: number | null;
+    minOrder?: number | null;
+    unit?: string | null;
+    targetAudience?: string | null;
+    sizeStart?: string | null;
+    sizeEnd?: string | null;
+}
+
 export interface Product {
     id: string;
     name: string;
@@ -47,7 +62,7 @@ export interface Product {
     targetAudience?: string | null;
     sizeStart?: string | null;
     sizeEnd?: string | null;
-    variants?: Array<{ id: string; name: string; stock: number; image: string | null; sizes: string[] }>;
+    variants?: ProductVariant[];
     category: { id: string; name: string; icon?: string };
     seller: { id: string; name: string };
 }
