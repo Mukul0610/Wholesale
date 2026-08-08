@@ -82,7 +82,7 @@ export default function LoginPage(): React.JSX.Element {
 
                     <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
                         <button type="submit" className="btn btn-primary w-full" disabled={loading}>
-                            {loading ? <><span className="spinner-small" style={{marginRight: '8px', borderTopColor: '#fff'}} /> {LOGIN_UI.submitting}</> : LOGIN_UI.submit}
+                            {loading ? <><span className="spinner-small" style={{ marginRight: '8px', borderTopColor: '#fff' }} /> {LOGIN_UI.submitting}</> : LOGIN_UI.submit}
                         </button>
                     </div>
                 </form>

@@ -5,6 +5,9 @@
   "engines": {
     "node": ">=20.9.0"
   },
+  "overrides": {
+    "jose": "^4.15.5"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
