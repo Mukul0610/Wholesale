@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { OTP_MAX_ATTEMPTS, OTP_SECRET_FALLBACK, OTP_TTL_MS } from './constants';
 import { prisma } from '@/lib/prisma';
+import { normalizePhoneInput } from './phoneUtils';
 
 function getOtpSecret(): string {
     // Used only to hash OTPs server-side.
@@ -9,10 +10,7 @@ function getOtpSecret(): string {
 
 export function normalizePhone(input: unknown): string {
     if (typeof input !== 'string') return '';
-    // Keep + and digits; drop spaces/dashes.
-    const trimmed = input.trim();
-    const cleaned = trimmed.replace(/[^+0-9]/g, '');
-    return cleaned;
+    return normalizePhoneInput(input);
 }
 
 export function generateOtpCode(): string {

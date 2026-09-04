@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API_ENDPOINTS, ROLES, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
+import { normalizePhoneInput } from '@/lib/phoneUtils';
 import type { UserRole } from '@/lib/types';
 import { auth } from '@/lib/firebase/client';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
@@ -78,7 +79,7 @@ export default function RegisterPage(): React.JSX.Element {
                 size: 'invisible'
             });
 
-            const formattedPhone = form.phone.startsWith('+') ? form.phone : `+91${form.phone}`; // Add country code if missing
+            const formattedPhone = normalizePhoneInput(form.phone);
             const confirmation = await signInWithPhoneNumber(auth, formattedPhone, window.recaptchaVerifier);
             setConfirmationResult(confirmation);
             setOtpSent(true);
@@ -120,10 +121,11 @@ export default function RegisterPage(): React.JSX.Element {
             const credential = await confirmationResult.confirm(form.otp);
             const firebaseToken = await credential.user.getIdToken();
 
+            const normalizedPhone = normalizePhoneInput(form.phone);
             const res = await fetch(API_ENDPOINTS.auth.register, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...form, firebaseToken }),
+                body: JSON.stringify({ ...form, phone: normalizedPhone, firebaseToken }),
             });
 
             const data = await res.json();

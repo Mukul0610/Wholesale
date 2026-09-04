@@ -25,6 +25,10 @@ describe('phoneOtp', () => {
     const { normalizePhone } = await import('./phoneOtp');
 
     expect(normalizePhone('+91 98765-43210')).toBe('+919876543210');
+    expect(normalizePhone('9876543210')).toBe('+919876543210');
+    expect(normalizePhone('09876543210')).toBe('+919876543210');
+    expect(normalizePhone('919876543210')).toBe('+919876543210');
+    expect(normalizePhone('+919876543210')).toBe('+919876543210');
     expect(normalizePhone('  999-111  ')).toBe('999111');
     expect(normalizePhone(123)).toBe('');
   });

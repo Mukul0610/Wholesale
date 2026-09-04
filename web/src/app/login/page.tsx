@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API_ENDPOINTS, ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
+import { normalizePhoneInput } from '@/lib/phoneUtils';
 
 const LOGIN_UI = UI_STRINGS.auth.login;
 const AUTH_COMMON_UI = UI_STRINGS.auth.common;
@@ -25,10 +26,11 @@ export default function LoginPage(): React.JSX.Element {
         setLoading(true);
 
         try {
+            const normalizedPhone = normalizePhoneInput(phone);
             const res = await fetch(API_ENDPOINTS.auth.login, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, password }),
+                body: JSON.stringify({ phone: normalizedPhone, password }),
             });
 
             const data = await res.json();
