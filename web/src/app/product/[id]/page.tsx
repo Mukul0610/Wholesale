@@ -453,14 +453,7 @@ function AllImagesGrid({
         <div className="product-all-images-section">
             <div className="product-all-images-title">
                 🖼️ All Images
-                <span className="count-badge" style={{
-                    background: 'rgba(108, 92, 231, 0.15)',
-                    color: 'var(--accent-secondary)',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    padding: '0.2rem 0.6rem',
-                    borderRadius: 'var(--radius-xl)',
-                }}>
+                <span className="count-badge">
                     {allImages.length}
                 </span>
             </div>

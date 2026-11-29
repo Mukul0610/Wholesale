@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { API_ENDPOINTS, ROUTES, UI_STRINGS } from '@/lib/constants';
 import type { JWTPayload } from '@/lib/types';
 import { getRedirectPathAfterLogout } from '@/app/dashboard/buyerDashboardSections';
+import { ThemeToggle } from './ThemeToggle';
 
 const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
 const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
@@ -78,7 +79,7 @@ export function GlobalNavbar({ user }: { user: JWTPayload | null }): React.JSX.E
                 
                 {isSeller && (
                     <>
-                        {/* Seller specific links if we wanted to unify, but for now we rely on the Seller Sidebar. We will provide a quick link to dashboard */}
+                        {/* Seller quick navigation links */}
                         <Link
                             href={ROUTES.dashboard}
                             className={`global-nav-link ${pathname === ROUTES.dashboard ? 'active' : ''}`}
@@ -98,6 +99,7 @@ export function GlobalNavbar({ user }: { user: JWTPayload | null }): React.JSX.E
 
                 {user ? (
                     <div className="global-nav-actions">
+                        <ThemeToggle />
                         <div className="global-nav-user">
                             <span className="user-name">{user.name}</span>
                             <span className={`role-badge role-${user.role.toLowerCase()}`}>{user.role}</span>
@@ -128,6 +130,7 @@ export function GlobalNavbar({ user }: { user: JWTPayload | null }): React.JSX.E
                     </div>
                 ) : (
                     <div className="global-nav-actions">
+                        <ThemeToggle />
                         <Link href={ROUTES.login} className="btn btn-secondary btn-sm">
                             {UI_STRINGS.auth.login.submit}
                         </Link>

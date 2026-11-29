@@ -47,9 +47,9 @@ export default async function HomePage(): Promise<React.JSX.Element> {
 
   return (
     <main className="container fade-in" style={{ minHeight: '100vh', paddingTop: '1rem', paddingBottom: '2rem' }}>
-      <div className="card" style={{ marginBottom: '1rem', padding: '1.5rem' }}>
-        <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>{UI_STRINGS.auth.common.storeIcon}</div>
-        <h1 className="page-title" style={{ marginBottom: '0.5rem' }}>
+      <div className="hero-banner">
+        <div style={{ fontSize: '2.25rem', marginBottom: '0.65rem' }}>{UI_STRINGS.auth.common.storeIcon}</div>
+        <h1 className="page-title" style={{ marginBottom: '0.45rem' }}>
           {HOME_UI.title}
         </h1>
         <p className="page-subtitle" style={{ marginBottom: '1rem' }}>

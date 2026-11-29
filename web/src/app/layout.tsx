@@ -3,6 +3,7 @@ import './globals.css';
 
 import { getAuthUser } from '@/lib/auth';
 import { GlobalNavbar } from '@/components/GlobalNavbar';
+import { ThemeProvider } from '@/components/ThemeProvider';
 
 export const metadata: Metadata = {
   title: 'WholesaleHub - B2B Marketplace',
@@ -12,10 +13,12 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }): Promise<React.JSX.Element> {
   const user = await getAuthUser();
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <GlobalNavbar user={user} />
-        {children}
+        <ThemeProvider>
+          <GlobalNavbar user={user} />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

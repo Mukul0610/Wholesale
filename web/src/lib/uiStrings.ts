@@ -1,5 +1,11 @@
 /* eslint-disable max-lines */
 export const UI_STRINGS = {
+	theme: {
+		light: 'Light',
+		dark: 'Dark',
+		switchToLight: 'Switch to light mode',
+		switchToDark: 'Switch to dark mode',
+	},
 	auth: {
 		common: {
 			storeIcon: '🏪',
