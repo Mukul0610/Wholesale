@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
+import { orderToBillData } from '@/lib/billUtils';
 import type { AppUser, Category, Customer, Order, Product, StoreAccessLink } from '@/lib/types';
+import { PrintableBillModal } from '@/components/PrintableBillModal';
 import { SellerCustomerOnboardingSection } from './SellerCustomerOnboardingSection';
 import { SellerSettingsSection, type StoreProfileForm } from './SellerSettingsSection';
 import { SellerDashboardShell, SellerOverviewSection } from './sellerDashboardShell';
 
 const SELLER_DASHBOARD_UI = UI_STRINGS.dashboardSeller;
+const BILL_UI = UI_STRINGS.bill;
 
 type SellerSection = 'dashboard' | 'products' | 'orders' | 'customers' | 'reports' | 'settings';
 type ProductView = 'list' | 'edit';
@@ -108,30 +112,57 @@ function ProductListSection(props: ContentProps): React.JSX.Element {
 }
 
 function OrdersSection(props: ContentProps): React.JSX.Element {
+    const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
     return (
-        <div className="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>{SELLER_DASHBOARD_UI.products.tableOrderId}</th>
-                        <th>{SELLER_DASHBOARD_UI.products.tableBuyer}</th>
-                        <th>{SELLER_DASHBOARD_UI.products.tableTotal}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {props.orders.map((order) => (
-                        <tr key={order.id}>
-                            <td>{order.id.slice(0, 8)}...</td>
-                            <td>{order.buyer?.name}</td>
-                            <td>
-                                {formatUiString(UI_STRINGS.dashboardBuyer.cart.priceTotalTemplate, {
-                                    total: order.total.toLocaleString(),
-                                })}
-                            </td>
+        <div>
+            <div className="mb-2 bill-no-print">
+                <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => props.onNavigate(ROUTES.dashboardBill)}
+                >
+                    {BILL_UI.createBillButton}
+                </button>
+            </div>
+            <div className="table-wrapper bill-no-print">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>{SELLER_DASHBOARD_UI.products.tableOrderId}</th>
+                            <th>{SELLER_DASHBOARD_UI.products.tableBuyer}</th>
+                            <th>{SELLER_DASHBOARD_UI.products.tableTotal}</th>
+                            <th>{BILL_UI.actionsColumn}</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {props.orders.map((order) => (
+                            <tr key={order.id}>
+                                <td>{order.id.slice(0, 8)}...</td>
+                                <td>{order.buyer?.name}</td>
+                                <td>
+                                    {formatUiString(UI_STRINGS.dashboardBuyer.cart.priceTotalTemplate, {
+                                        total: order.total.toLocaleString(),
+                                    })}
+                                </td>
+                                <td>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary btn-sm"
+                                        onClick={() => setSelectedOrder(order)}
+                                    >
+                                        {BILL_UI.printButton}
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <PrintableBillModal
+                bill={selectedOrder ? orderToBillData(selectedOrder) : null}
+                onClose={() => setSelectedOrder(null)}
+            />
         </div>
     );
 }

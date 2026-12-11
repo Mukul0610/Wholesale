@@ -56,6 +56,7 @@ export const ROUTES = {
 	dashboardProducts: '/dashboard/products',
 	dashboardProductsNew: '/dashboard/products/new',
 	dashboardOrders: '/dashboard/orders',
+	dashboardBill: '/dashboard/bill',
 	dashboardCustomers: '/dashboard/customers',
 	dashboardReports: '/dashboard/reports',
 	dashboardSettings: '/dashboard/settings',

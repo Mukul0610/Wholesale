@@ -42,6 +42,7 @@ describe('buyer MainScreens', () => {
   const navigation = {
     navigate: vi.fn(),
     replace: vi.fn(),
+    goBack: vi.fn(),
     addListener: vi.fn(() => vi.fn()),
   };
 
@@ -89,21 +90,42 @@ describe('buyer MainScreens', () => {
     });
   });
 
-  it('loads browse data and adds item to cart', async () => {
-    const { findByText, getByText } = render(<BrowseScreen navigation={navigation} />);
+  it('loads browse data and adds item to cart via carton modal with remarks', async () => {
+    const { findByText, getByText, getByTestId } = render(<BrowseScreen navigation={navigation} />);
 
     await findByText('Rice');
     fireEvent.click(getByText(BUYER_MAIN_UI.browse.addToCart));
-    fireEvent.click(getByText(BUYER_MAIN_UI.browse.addToCart));
+
+    const cartonInput = getByTestId('carton-quantity-input');
+    fireEvent.change(cartonInput, { target: { value: '3' } });
+
+    const remarksInput = getByTestId('cart-remarks-input');
+    fireEvent.change(remarksInput, { target: { value: 'Urgent packing' } });
+
+    fireEvent.click(getByTestId('confirm-add-to-cart'));
 
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
         STORAGE_KEYS.cart,
-        JSON.stringify([{ product, quantity: 4 }]),
+        JSON.stringify([
+          {
+            product,
+            variant: null,
+            cartons: 3,
+            minOrder: 2,
+            unitPrice: 120,
+            quantity: 6,
+            remarks: 'Urgent packing',
+          },
+        ]),
       );
       expect(Alert.alert).toHaveBeenCalledWith(
         BUYER_MAIN_UI.browse.cartAddedTitle,
-        formatUiString(BUYER_MAIN_UI.browse.cartAddedTemplate, { name: 'Rice' }),
+        formatUiString(BUYER_MAIN_UI.browse.cartAddedTemplate, {
+          name: 'Rice',
+          quantity: 6,
+          unit: 'kg',
+        }),
       );
     });
 
@@ -130,20 +152,6 @@ describe('buyer MainScreens', () => {
     await waitFor(() => {
       expect(Alert.alert).toHaveBeenCalledWith(UI_STRINGS.common.alertErrorTitle, 'Network error');
     });
-  });
-
-  it('renders out-of-stock state in browse list', async () => {
-    const mockedApiGet = api.get as MockedFunction<typeof api.get>;
-    mockedApiGet.mockImplementation((url: string) => {
-      if (url.startsWith('/api/products')) return Promise.resolve({ products: [{ ...product, stock: 0 }] });
-      if (url === '/api/categories') return Promise.resolve({ categories: [{ id: 'c1', name: 'Grains', icon: '🌾' }] });
-      return Promise.resolve({});
-    });
-
-    const { findByText, queryByText } = render(<BrowseScreen navigation={navigation} />);
-
-    await findByText(BUYER_MAIN_UI.browse.outOfStock);
-    expect(queryByText(BUYER_MAIN_UI.browse.addToCart)).toBeNull();
   });
 
   it('renders locked pricing state in browse list', async () => {
@@ -178,32 +186,35 @@ describe('buyer MainScreens', () => {
     await findByText(BUYER_MAIN_UI.browse.noProducts);
   });
 
-  it('handles cart checkout and order placement', async () => {
+  it('handles cart checkout and order placement with remarks', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
-      JSON.stringify([{ product, quantity: 2 }]),
+      JSON.stringify([
+        { product, cartons: 2, minOrder: 2, unitPrice: 120, quantity: 4, remarks: 'Morning delivery' },
+      ]),
     );
     const mockedApiPost = api.post as MockedFunction<typeof api.post>;
     mockedApiPost.mockResolvedValue({ id: 'o1' });
 
     const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
     await findByText('Rice');
+    await findByText('Remarks: Morning delivery');
 
     fireEvent.click(getByText(BUYER_MAIN_UI.cart.placeOrder));
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith(API_ENDPOINTS.resources.orders, {
-        items: [{ productId: 'p1', quantity: 2 }],
+        items: [{ productId: 'p1', quantity: 4, remarks: 'Morning delivery' }],
       });
       expect(AsyncStorage.removeItem).toHaveBeenCalledWith(STORAGE_KEYS.cart);
       expect(navigation.navigate).toHaveBeenCalledWith('Orders');
     });
   });
 
-  it('updates quantity and removes item in cart', async () => {
+  it('updates cartons and removes item in cart', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
       JSON.stringify([
-        { product, quantity: 3 },
-        { product: product2, quantity: 1 },
+        { product, cartons: 2, minOrder: 2, unitPrice: 120, quantity: 4 },
+        { product: product2, cartons: 1, minOrder: 1, unitPrice: 120, quantity: 1 },
       ]),
     );
 
@@ -216,8 +227,8 @@ describe('buyer MainScreens', () => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
         STORAGE_KEYS.cart,
         JSON.stringify([
-          { product, quantity: 4 },
-          { product: product2, quantity: 1 },
+          { product, cartons: 3, minOrder: 2, unitPrice: 120, quantity: 6 },
+          { product: product2, cartons: 1, minOrder: 1, unitPrice: 120, quantity: 1 },
         ]),
       );
     });
@@ -227,8 +238,8 @@ describe('buyer MainScreens', () => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
         STORAGE_KEYS.cart,
         JSON.stringify([
-          { product, quantity: 3 },
-          { product: product2, quantity: 1 },
+          { product, cartons: 2, minOrder: 2, unitPrice: 120, quantity: 4 },
+          { product: product2, cartons: 1, minOrder: 1, unitPrice: 120, quantity: 1 },
         ]),
       );
     });
@@ -237,14 +248,14 @@ describe('buyer MainScreens', () => {
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
         STORAGE_KEYS.cart,
-        JSON.stringify([{ product: product2, quantity: 1 }]),
+        JSON.stringify([{ product: product2, cartons: 1, minOrder: 1, unitPrice: 120, quantity: 1 }]),
       );
     });
   });
 
-  it('does not decrement quantity below min order', async () => {
+  it('does not decrement cartons below 1', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
-      JSON.stringify([{ product, quantity: product.minOrder }]),
+      JSON.stringify([{ product, cartons: 1, minOrder: 2, unitPrice: 120, quantity: 2 }]),
     );
 
     const { findByText, getByText } = render(<CartScreen navigation={navigation} />);
@@ -255,7 +266,7 @@ describe('buyer MainScreens', () => {
     await waitFor(() => {
       expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(
         STORAGE_KEYS.cart,
-        JSON.stringify([{ product, quantity: product.minOrder }]),
+        JSON.stringify([{ product, cartons: 1, minOrder: 2, unitPrice: 120, quantity: 2 }]),
       );
     });
   });

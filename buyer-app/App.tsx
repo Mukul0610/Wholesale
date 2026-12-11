@@ -4,7 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text } from 'react-native';
 import { LoginScreen, RegisterScreen } from './src/screens/AuthScreens';
-import { BrowseScreen, CartScreen, OrdersScreen, ProfileScreen } from './src/screens/MainScreens';
+import { BrowseScreen, CartScreen, OrdersScreen, ProductDetailScreen, ProfileScreen } from './src/screens/MainScreens';
 import { colors } from './src/theme';
 
 const Stack = createNativeStackNavigator();
@@ -37,6 +37,7 @@ export default function App() {
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="Main" component={MainTabs} />
+        <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

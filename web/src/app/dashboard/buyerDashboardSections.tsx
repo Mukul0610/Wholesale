@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { ROUTES, UI_STRINGS, formatUiString } from '@/lib/constants';
-import type { AppUser, Order, StoreDirectoryItem } from '@/lib/types';
+import { orderToBillData } from '@/lib/billUtils';
+import type { Order, StoreDirectoryItem } from '@/lib/types';
+import { PrintableBillModal } from '@/components/PrintableBillModal';
 
 const BUYER_DASHBOARD_UI = UI_STRINGS.dashboardBuyer;
+const BILL_UI = UI_STRINGS.bill;
 
 
 
@@ -91,9 +95,11 @@ type OrdersSectionProps = {
 };
 
 export function BuyerOrdersSection(props: OrdersSectionProps): React.JSX.Element {
+    const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
     return (
         <div>
-            <div className="page-header">
+            <div className="page-header bill-no-print">
                 <h1 className="page-title">{BUYER_DASHBOARD_UI.orders.title}</h1>
                 <p className="page-subtitle">{BUYER_DASHBOARD_UI.orders.subtitle}</p>
             </div>
@@ -104,7 +110,7 @@ export function BuyerOrdersSection(props: OrdersSectionProps): React.JSX.Element
                     <p className="empty-state-text">{BUYER_DASHBOARD_UI.orders.emptyTitle}</p>
                 </div>
             ) : (
-                <div className="table-wrapper">
+                <div className="table-wrapper bill-no-print">
                     <table>
                         <thead>
                             <tr>
@@ -113,6 +119,7 @@ export function BuyerOrdersSection(props: OrdersSectionProps): React.JSX.Element
                                 <th>{BUYER_DASHBOARD_UI.orders.tableTotal}</th>
                                 <th>{BUYER_DASHBOARD_UI.orders.tableStatus}</th>
                                 <th>{BUYER_DASHBOARD_UI.orders.tableDate}</th>
+                                <th>{BILL_UI.actionsColumn}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -139,12 +146,26 @@ export function BuyerOrdersSection(props: OrdersSectionProps): React.JSX.Element
                                     <td className="text-secondary text-sm">
                                         {new Date(order.createdAt).toLocaleDateString()}
                                     </td>
+                                    <td>
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary btn-sm"
+                                            onClick={() => setSelectedOrder(order)}
+                                        >
+                                            {BILL_UI.printButton}
+                                        </button>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             )}
+
+            <PrintableBillModal
+                bill={selectedOrder ? orderToBillData(selectedOrder) : null}
+                onClose={() => setSelectedOrder(null)}
+            />
         </div>
     );
 }

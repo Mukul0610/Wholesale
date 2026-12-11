@@ -1,3 +1,18 @@
+export interface ProductVariant {
+    id: string;
+    name: string;
+    price?: number | null;
+    minOrder?: number;
+    unit?: string;
+    stock?: number;
+    image?: string | null;
+    sizes?: string[];
+    sizeStart?: string | null;
+    sizeEnd?: string | null;
+    targetAudience?: string | null;
+    sku?: string | null;
+}
+
 export interface Product {
     id: string;
     name: string;
@@ -9,8 +24,16 @@ export interface Product {
     unit: string;
     stock: number;
     image: string | null;
+    images?: string[];
+    sku?: string | null;
+    material?: string | null;
+    soleType?: string | null;
+    targetAudience?: string | null;
+    sizeStart?: string | null;
+    sizeEnd?: string | null;
     category: { id: string; name: string; icon?: string };
     seller: { id: string; name: string };
+    variants?: ProductVariant[];
 }
 
 export interface Category {
@@ -21,7 +44,12 @@ export interface Category {
 
 export interface CartItem {
     product: Product;
+    variant?: ProductVariant | null;
+    cartons?: number;
     quantity: number;
+    unitPrice?: number;
+    minOrder?: number;
+    remarks?: string;
 }
 
 export interface Order {
